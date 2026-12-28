@@ -3,7 +3,8 @@
 // x = metres aft of the radome tip, y = height above the ground, z = half-breadth (+ = starboard).
 import * as T from 'three';
 import { lerp, clamp, curve, smooth, std, makeKit, creaseLines } from '../comun/kit.js';
-import { range, bez, naca, skinMaterial, jetMaterials, foil, blade, wheel, seat, pilot, spindle, fins, gbu12 } from '../comun/avion.js';
+import { range, bez, naca, skinMaterial, jetMaterials, foil, blade, wheel, seat, spindle, fins, gbu12 } from '../comun/avion.js';
+import { pilot, pilotMats } from '../comun/piloto.js';
 import { paint, SHEET } from './pintura.js';
 
 export const S = 10, X0 = 7;
@@ -39,7 +40,7 @@ const onSkirt = (x, y) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { con
 
 export function buildJet(low = false) {
   const mats = {}; jetMaterials(mats, 0x6d7276); mats.skin = skinMaterial(paint(low), 0x6d7276, { x0: X0, ...SHEET, wing: 1.6, soot: 12.1 });
-  Object.assign(mats, { fin: std(0x43474b, .5, .1), amraam: std(0xd9dbda, .38, .05), nosecone: std(0xeae8e2, .3), blue: std(0x2b5f9c, .5), tank: std(0x74797c, .44, .1) });
+  Object.assign(mats, pilotMats(), { fin: std(0x43474b, .5, .1), amraam: std(0xd9dbda, .38, .05), nosecone: std(0xeae8e2, .3), blue: std(0x2b5f9c, .5), tank: std(0x74797c, .44, .1) });
   mats.glass3 = new T.MeshPhysicalMaterial({ color: 0x3a2f20, roughness: .02, metalness: .55, transparent: true, opacity: .46, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: .02, iridescence: 1, iridescenceIOR: 1.75, iridescenceThicknessRange: [260, 420] });
   const Kit = makeKit(P, S, mats), jet = new T.Group(), k = new Kit('celula'), at = (x, [z, y], s) => P(x, y, z * s), n = low ? 90 : 170;
 
@@ -102,7 +103,7 @@ export function buildJet(low = false) {
     for (const z of [-.19, .19]) { k.quad('black', P(x + .006, y + .0, z - .095), P(x + .006, y + .0, z + .095), P(x - .002, y + .2, z + .095), P(x - .002, y + .2, z - .095)); k.quad('screen', P(x + .01, y + .025, z - .072), P(x + .01, y + .025, z + .072), P(x + .003, y + .175, z + .072), P(x + .003, y + .175, z - .072)); }
     for (let i = 0; i < 3; i++) { k.cyl('black', P(x - .005, y + .17 - i * .12, 0), P(x + .012, y + .17 - i * .12, 0), .05, .05, 24); k.cyl('steel', P(x + .011, y + .17 - i * .12, 0), P(x + .013, y + .17 - i * .12, 0), .043, .043, 24); k.cyl('black', P(x + .012, y + .17 - i * .12, 0), P(x + .0145, y + .17 - i * .12, 0), .039, .039, 24); } }
   k.loft('dark', [P(3.02, 2.62, -.09), P(3.36, 2.7, -.09), P(3.36, 2.7, .09), P(3.02, 2.62, .09)], [P(3.08, 2.72, -.07), P(3.34, 2.76, -.07), P(3.34, 2.76, .07), P(3.08, 2.72, .07)]); k.quad('hud', P(3.16, 2.72, -.1), P(3.16, 2.72, .1), P(3.34, 3.0, .085), P(3.34, 3.0, -.085)); for (const s of [1, -1]) k.cyl('dark', P(3.14, 2.7, s * .102), P(3.34, 2.96, s * .088), .006, .006, 8);
-  const crew = new Kit('tripulacion'); for (const [x, y] of [[4.02, 1.98], [5.5, 2.03]]) { seat(k, P, x, y); pilot(crew, P, x, y); }
+  const crew = new Kit('tripulacion'); for (const [x, y] of [[4.02, 1.98], [5.5, 2.03]]) { seat(k, P, x, y); pilot(crew, (f, u, r) => P(x + .1 - f * .88, y + .23 + u * .88, r * .88)); }
   k.loft('dark', [P(5.95, 2.1, -.38), P(6.7, 2.2, -.36), P(6.7, 2.2, .36), P(5.95, 2.1, .38)], [P(6.02, 2.72, -.3), P(6.7, 2.62, -.3), P(6.7, 2.62, .3), P(6.02, 2.72, .3)]);
   // ---- canopy: frameless bubble, one bow behind the front seat, hinged at the back
   const ta = range(0, Math.PI, 64), half = (x, t, o) => { const q = t <= Math.PI / 2 ? t : Math.PI - t, [z, y] = dome(x, q, o); return P(x, y, t <= Math.PI / 2 ? z : -z); }, rear = t => 6.1 + .17 * Math.sin(t), mid = () => 4.65;
@@ -136,13 +137,13 @@ export function buildJet(low = false) {
     for (const zz of [2.95, 1.98]) { const z = s * zz, y = 1.33, r = .137, x = zz > 2.5 ? .35 : 0; arms.loft('plain', [P(7.9 + x, y + r - .01, z - .045), P(9.7 + x * .3, y + r - .01, z - .045), P(9.7 + x * .3, y + r - .01, z + .045), P(7.9 + x, y + r - .01, z + .045)], [P(7.7 + x, 1.8, z - .055), P(9.75 + x * .3, 1.8, z - .055), P(9.75 + x * .3, 1.8, z + .055), P(7.7 + x, 1.8, z + .055)]);
       gbu12(arms, P, 7.5 + x, y, z); }
   }
-  const A = arms.done(jet), D = doors.done(jet), C = can.done(jet), M = crew.done(jet); k.done(jet); M.visible = false;
+  const A = arms.done(jet), D = doors.done(jet), C = can.done(jet), M = crew.done(jet); k.done(jet); 
   jet.traverse(o => { if (o.userData.m === 'glass3') { o.castShadow = o.receiveShadow = false; o.renderOrder = 5; } if (o.userData.m === 'hud') o.castShadow = false; });
   const q = { gear: 0, can: 0 }, go = (v, t, r) => v + clamp(t - v, -r, r);
   function tick(dt, st, tm) {
     q.gear = go(q.gear, +st.tren, dt / 1.6); q.can = go(q.can, +st.cabina, dt / 2); const up = 1 - smooth(0, 1, q.gear);
     for (const [g, a, r] of gear) { g.quaternion.setFromAxisAngle(a, r * up); g.scale.setScalar(up > .7 ? lerp(1, .45, (up - .7) / .3) : 1); g.visible = q.gear > .02; } D.visible = q.gear > .04; A.visible = st.armas;
-    C.rotation.z = smooth(0, 1, q.can) * .5; const f = st.mode === 'vuelo'; M.visible = f;
+    C.rotation.z = smooth(0, 1, q.can) * .5; const f = st.mode === 'vuelo'; M.visible = st.piloto;
     if (f && st.move) { jet.rotation.set(Math.sin(tm * .31) * .2, 0, Math.sin(tm * .39 + 1) * .035 + .035); jet.position.y = 6 + Math.sin(tm * .47) * 1.1; }
   }
   return { group: jet, spin: [], edges: creaseLines(jet, 28), tick, busy: () => q.gear % 1 || q.can % 1 };

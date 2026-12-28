@@ -1,4 +1,4 @@
-// Aircraft parts shared by the jets: painted skin, wings, wheels, seats and crew.
+// Aircraft parts shared by the jets: painted skin, wings, wheels and seats. The crew is in piloto.js.
 // Coordinates are metres: x aft of the nose, y above the ground, z half-breadth (+ = starboard).
 import * as T from 'three';
 import { lerp, patched, std } from './kit.js';
@@ -7,7 +7,7 @@ export const bez = (a, b, c, d, t) => { const u = 1 - t; return [0, 1].map(i => 
 export const naca = u => 5 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1036 * u ** 4);
 
 // Paint: four decal sheets projected from the sides, above and below, plus wear, panel tone, relief and dirt.
-// o: { x0: scene x of the nose / 10, len, high, half (sheet sizes in m), wing: z beyond which only plan sheets apply }
+// o: { x0: scene x of the nose / 10, len, high, half (sheet sizes in m), wing: z beyond which only plan sheets apply, smooth: stealth finish, no rivets and little wear }
 export function skinMaterial(tex, color, o) {
   const f = v => v.toFixed(3), U = { tL: { value: tex.port }, tR: { value: tex.starboard }, tT: { value: tex.top }, tB: { value: tex.under } };
   return patched(std(color, .47, .1), `
@@ -18,17 +18,17 @@ export function skinMaterial(tex, color, o) {
  vec2 q=plan?vec2(a.x,zz):a;float px=length(fwidth(vP)),nearK=1.-smoothstep(.02,.12,px),midK=1.-smoothstep(.08,.5,px);
  float cloud=vn(q*1.7+3.)*.6+vn(q*5.3)*.4,streak=vn(vec2(q.x*1.1,q.y*23.)+9.),fine=vn(q*vec2(60.,90.));
  vec2 cell=floor(q*vec2(1.35,2.1)+vec2(.3,.6));float tone=h21(cell+7.);
- diffuseColor.rgb*=.90+.12*cloud+.05*(tone-.5)+.07*(streak-.5)*midK+.05*(fine-.5)*nearK;
+ diffuseColor.rgb*=${o.smooth ? '.94+.045*cloud' : '.90+.12*cloud'}+.05*(tone-.5)+.07*(streak-.5)*midK+.05*(fine-.5)*nearK;
  float under=smoothstep(.2,-.8,vn3.y),soot=smoothstep(${f(o.soot)},${f(o.soot + 1.6)},a.x)*(.35+.65*streak);diffuseColor.rgb*=1.-.10*under*cloud;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.068,.066),soot*.38);
  // rivet rows follow the frames
- vec2 rv=q*vec2(24.,24.),ri=abs(fract(rv)-.5);float row=step(.955,fract(q.x*2.05))+step(.955,fract(q.y*3.1+.4));float riv=(1.-smoothstep(.13,.24,length(ri)))*min(row,1.)*nearK*(1.-d.a);diffuseColor.rgb*=1.-.13*riv;
+ vec2 rv=q*vec2(24.,24.),ri=abs(fract(rv)-.5);float row=step(.955,fract(q.x*2.05))+step(.955,fract(q.y*3.1+.4));float riv=(1.-smoothstep(.13,.24,length(ri)))*min(row,1.)*nearK*(1.-d.a)${o.smooth ? '*0.' : ''};diffuseColor.rgb*=1.-.13*riv;
  float ink=d.a;vec3 dc=min(d.rgb*pow(max(d.a,.02),-1.2),max(d.rgb,vec3(d.a*.6)));diffuseColor.rgb=diffuseColor.rgb*(1.-d.a)+dc*(.94+.1*cloud);roughnessFactor=clamp(roughnessFactor+(cloud-.5)*.16+(streak-.5)*.10*midK+soot*.2,.05,1.);
- bmp=-ink*.022*midK*(1.-smoothstep(.12,.3,dot(dc,vec3(.333))/max(ink,.02)))-riv*.012+vn(q*2.6)*.035+vn(q*8.)*.006;`, U, 'uniform sampler2D tL,tR,tT,tB;');
+ bmp=-ink*.022*midK*(1.-smoothstep(.12,.3,dot(dc,vec3(.333))/max(ink,.02)))-riv*.012+vn(q*2.6)*${o.smooth ? '.008' : '.035'}+vn(q*8.)*.006;`, U, 'uniform sampler2D tL,tR,tT,tB;');
 }
 export function jetMaterials(mats, paint) {
   Object.assign(mats, {
     plain: std(paint, .5, .1), white: std(0xcfd3d3, .6), dark: std(0x17191b, .72), black: std(0x040505, .95), tyre: std(0x26282a, .92), rubber: std(0x0c0d0e, .7), steel: std(0xb9bec1, .28, .8), leg: std(0xd2d5d6, .38, .2), burnt: std(0x6d675f, .4, .88), hot: std(0x7d6a58, .5, .7),
-    seat: std(0x24271f, .92), pad: std(0x3f4438, .95), red: std(0xb01d1d, .4), helmet: std(0xb9bdbd, .22), suit: std(0x47523c, .95), visor: std(0x0a0c0e, .04, .7), strap: std(0x8d8a72, .9), sidew: std(0x55595c, .42, .2), bomb: std(0x4c5145, .7), band: std(0xb9a33a, .6), seeker: std(0x0b0d10, .08, .5), brass: std(0xa8844a, .35, .9),
+    seat: std(0x24271f, .92), pad: std(0x3f4438, .95), red: std(0xb01d1d, .4), strap: std(0x8d8a72, .9), sidew: std(0x55595c, .42, .2), bomb: std(0x4c5145, .7), band: std(0xb9a33a, .6), seeker: std(0x0b0d10, .08, .5), brass: std(0xa8844a, .35, .9),
     screen: std(0x04120e, .15, 0, { emissive: 0x2fae7c, emissiveIntensity: .5 }), hud: std(0x9fe0c0, .05, 0, { transparent: true, opacity: .16, depthWrite: false }),
     lampR: std(0xff2a1a, .3, 0, { emissive: 0xff2010, emissiveIntensity: 2.2 }), lampG: std(0x19d36a, .3, 0, { emissive: 0x10d060, emissiveIntensity: 1.8 }), lampW: std(0xffffff, .3, 0, { emissive: 0xffffff, emissiveIntensity: 1.4 })
   });
@@ -59,11 +59,6 @@ export function seat(k, P, x, y) {
   b('seat', x + .1, x + .3, y + .08, .21, x + .38, x + .52, y + .86, .17); b('pad', x + .07, x + .13, y + .2, .14, x + .31, x + .36, y + .76, .12); b('dark', x + .33, x + .52, y + .8, .13, x + .42, x + .54, y + 1.02, .1); b('pad', x + .325, x + .36, y + .82, .1, x + .4, x + .43, y + .98, .085);
   for (const s of [1, -1]) { k.quad('strap', P(x + .05, y + .27, s * .05), P(x + .05, y + .27, s * .09), P(x + .3, y + .76, s * .1), P(x + .3, y + .76, s * .06)); k.cyl('steel', P(x + .24, y + .05, s * .215), P(x + .5, y + .9, s * .175), .014, .014, 8); }
   k.cyl('red', P(x - .31, y + .25, -.04), P(x - .35, y + .31, 0), .012, .012, 8); k.cyl('red', P(x - .31, y + .25, .04), P(x - .35, y + .31, 0), .012, .012, 8);
-}
-export function pilot(c, P, x, y) {
-  c.loft('suit', [P(x - .04, y + .24, -.17), P(x + .15, y + .24, -.17), P(x + .15, y + .24, .17), P(x - .04, y + .24, .17)], [P(x + .06, y + .7, -.2), P(x + .28, y + .7, -.2), P(x + .28, y + .7, .2), P(x + .06, y + .7, .2)]);
-  c.ball('helmet', P(x + .2, y + .87), .135, 1.08, 1.12, .94); c.ball('visor', P(x + .135, y + .885), .105, .72, .85, 1.08); c.ball('dark', P(x + .075, y + .78), .06, .9, 1, .8); c.cyl('dark', P(x + .05, y + .76), P(x - .04, y + .5, .06), .02, .018, 10);
-  for (const s of [1, -1]) { c.ball('suit', P(x + .17, y + .68, s * .19), .075); c.cyl('suit', P(x + .16, y + .67, s * .2), P(x - .02, y + .4, s * .25), .06, .05, 14); c.cyl('suit', P(x - .02, y + .4, s * .25), P(x - .3, y + .38, s * .2), .05, .04, 14); c.ball('dark', P(x - .31, y + .38, s * .2), .045); c.cyl('suit', P(x + .06, y + .3, s * .09), P(x - .34, y + .36, s * .12), .085, .07, 14); c.cyl('suit', P(x - .34, y + .36, s * .12), P(x - .6, y + .06, s * .12), .065, .05, 14); }
 }
 // body of revolution along the fuselage axis: profile [[x, radius], ...]
 export function spindle(k, P, m, y, z, prof, seg = 40) { k.grid(m, prof.map(([x, r]) => range(0, Math.PI * 2, seg).map(a => P(x, y + r * Math.sin(a), z + r * Math.cos(a))))); }

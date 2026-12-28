@@ -7,6 +7,7 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | **FCX20** (`src/fcx20`) | Vista lateral y vista en perspectiva | Mar, estudio |
 | **M-346** (`src/m346`) | Plano de tres vistas con escala en metros | Pista, vuelo, estudio |
 | **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos | Vuelo, pista, estudio |
+| **F-35A** (`src/f35`) | Fotos y plano de tres vistas de dominio público (Wikimedia Commons) | Vuelo, pista, estudio |
 | **MQ-9** (`src/mq9`) | Plano de tres vistas acotado en pies y fotos | Vuelo, pista, estudio |
 | **Daegu 821** (`src/daegu`) | Diez imágenes en perspectiva | Mar, estudio |
 | **FREMM EVO** (`src/fremm`) | Vista lateral, maqueta, planta y perspectivas; reutiliza el cañón de 76 mm y el Sea Hawk | Mar, estudio |
@@ -59,6 +60,8 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 - **FCX20:** proporciones según los planos, sin escala real. El frente del puente, el fondo del casco y los accesorios de proa son aproximados.
 - **M-346:** medidas exteriores tomadas del plano. El interior de la cabina, los conductos, las toberas y el mecanismo del tren son aproximados.
 - **F-16BM:** perfil tomado del plano; el largo de la vista superior se ajustó al del perfil, porque en el plano no coinciden. El interior de la cabina, la tobera, el tren y las inscripciones chicas son aproximados. El armamento sigue el plano y la foto; la matrícula M-1008 es la del plano.
+- **F-35A:** contorno y medidas tomados del plano. El interior de las bodegas, la cabina, el tren, la tobera por dentro y las líneas de paneles son aproximados.
+- **Piloto** (`src/comun/piloto.js`): una sola pieza para el F-35A, el F-16BM y el M-346, sentado o de pie según la pose de sus articulaciones.
 - **MQ-9:** medidas tomadas de las cotas del plano, incluida la envergadura de 86 pies. El sensor, las antenas, el armamento, la pintura y la matrícula salen de las fotos. El mecanismo del tren y el interior del motor son aproximados.
 - **Daegu 821:** no hay plano. Las medidas salen de reconstruir la cámara de cada imagen, con 122 m de eslora como escala. Los equipos chicos de cubierta y lo que ninguna imagen muestra son aproximados.
 - **Columbia:** no hay plano. Las medidas salen de reconstruir la cámara de nueve imágenes, con unos 171 m de eslora como escala. Los números de calado, el interior de los tubos y el propulsor por dentro son aproximados.

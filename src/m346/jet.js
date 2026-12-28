@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { lerp, clamp, curve, interp, smooth, patched, std, makeKit, creaseLines } from '../comun/kit.js';
 import { skinMaterial } from '../comun/avion.js';
+import { pilot, pilotMats } from '../comun/piloto.js';
 import { paint } from './pintura.js';
 
 export const S = 10;
@@ -42,7 +43,7 @@ const af = u => 5 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u
 export function buildJet(low = false) {
   const mats = {}; mats.skin = skinMaterial(paint(low), 0x8f9698, { x0: 5.6, lead: 0, len: 11.7, high: 5.2, half: 5.1, wing: 1.36, soot: 8.9 });
   mats.plain = std(0x8f9698, .45, .12); mats.white = patched(std(0xcfd3d3, .7), 'float dp=5.6-vP.x*.1;diffuseColor.rgb*=1.-.95*smoothstep(4.75,6.1,dp+(vP.y*.1-1.5)*.5);'); mats.dark = std(0x17191b, .75); mats.black = std(0x050607, .9); mats.tyre = std(0x141517, .88);
-  mats.steel = std(0xb9bec1, .32, .7); mats.leg = std(0xc9cdcf, .42, .25); mats.burnt = std(0x4a443f, .38, .85); mats.seat = std(0x2c3029, .92); mats.pad = std(0x3f4438, .95); mats.red = std(0xb01d1d, .4); mats.helmet = std(0xd9dcdb, .25); mats.suit = std(0x47523c, .95); mats.visor = std(0x0a0c0e, .05, .6);
+  mats.steel = std(0xb9bec1, .32, .7); mats.leg = std(0xc9cdcf, .42, .25); mats.burnt = std(0x4a443f, .38, .85); mats.seat = std(0x2c3029, .92); mats.pad = std(0x3f4438, .95); mats.red = std(0xb01d1d, .4); Object.assign(mats, pilotMats());
   mats.screen = std(0x061a14, .2, 0, { emissive: 0x2fae7c, emissiveIntensity: .35 }); mats.hud = std(0x9fe0c0, .05, 0, { transparent: true, opacity: .16, depthWrite: false });
   mats.glass3 = new T.MeshPhysicalMaterial({ color: 0x23211c, roughness: .03, metalness: 0, transparent: true, opacity: .42, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: .02, specularIntensity: 1 });
   mats.lampR = std(0xff2a1a, .3, 0, { emissive: 0xff2010, emissiveIntensity: 1.2 }); mats.lampG = std(0x19d36a, .3, 0, { emissive: 0x10d060, emissiveIntensity: 1 }); mats.lampW = std(0xffffff, .3, 0, { emissive: 0xffffff, emissiveIntensity: .8 });
@@ -117,8 +118,7 @@ export function buildJet(low = false) {
     k.loft('seat', [P(x + .12, y + .1, -.21), P(x + .3, y + .1, -.21), P(x + .3, y + .1, .21), P(x + .12, y + .1, .21)], [P(x + .3, y + .84, -.17), P(x + .46, y + .84, -.17), P(x + .46, y + .84, .17), P(x + .3, y + .84, .17)]); k.loft('pad', [P(x + .1, y + .2, -.15), P(x + .16, y + .2, -.15), P(x + .16, y + .2, .15), P(x + .1, y + .2, .15)], [P(x + .24, y + .74, -.13), P(x + .3, y + .74, -.13), P(x + .3, y + .74, .13), P(x + .24, y + .74, .13)]);
     k.loft('dark', [P(x + .24, y + .78, -.13), P(x + .44, y + .78, -.13), P(x + .44, y + .78, .13), P(x + .24, y + .78, .13)], [P(x + .29, y + 1.0, -.1), P(x + .44, y + 1.0, -.1), P(x + .44, y + 1.0, .1), P(x + .29, y + 1.0, .1)]); for (const s of [1, -1]) k.cyl('red', P(x - .29, y + .24, s * .05), P(x - .33, y + .3, s * .02), .012, .012, 8);
     k.cyl('dark', P(x - .38, y), P(x - .34, y + .36), .018, .022, 10);
-    crew.loft('suit', [P(x - .02, y + .22, -.17), P(x + .18, y + .22, -.17), P(x + .18, y + .22, .17), P(x - .02, y + .22, .17)], [P(x + .02, y + .7, -.2), P(x + .24, y + .7, -.2), P(x + .24, y + .7, .2), P(x + .02, y + .7, .2)]); crew.ball('helmet', P(x + .13, y + .86), .135, 1.05, 1.1, .92); crew.ball('visor', P(x + .06, y + .865), .1, .75, .9, 1.05); crew.cyl('dark', P(x + .02, y + .78), P(x - .08, y + .6), .035, .03, 10);
-    for (const s of [1, -1]) { crew.cyl('suit', P(x + .1, y + .64, s * .2), P(x - .08, y + .36, s * .25), .06, .05, 12); crew.cyl('suit', P(x - .08, y + .36, s * .25), P(x - .32, y + .36, s * .1), .05, .04, 12); crew.cyl('suit', P(x + .08, y + .27, s * .09), P(x - .32, y + .34, s * .12), .085, .07, 12); }
+    pilot(crew, (f, u, r) => P(x + .06 - f * .88, y + .2 + u * .88, r * .88));
   }
   k.loft('dark', [P(4.6, 2.3, -.36), P(5.05, 2.45, -.36), P(5.05, 2.45, .36), P(4.6, 2.3, .36)], [P(4.62, 2.44, -.3), P(5.1, 2.6, -.3), P(5.1, 2.6, .3), P(4.62, 2.44, .3)]);
   // ---- transparencies: fixed windscreen, one-piece canopy hinged on the starboard sill
@@ -140,7 +140,7 @@ export function buildJet(low = false) {
     g.loft('plain', [P(7.12, .62, s * 1.19), P(7.4, .62, s * 1.19), P(7.4, .62, s * 1.205), P(7.12, .62, s * 1.205)], [P(7.06, 1.2, s * 1.13), P(7.42, 1.2, s * 1.13), P(7.42, 1.2, s * 1.145), P(7.06, 1.2, s * 1.145)]); gear.push([g.done(jet), V(s * .9, 0, .42).normalize(), 1.7]);
     doors.loft('plain', [P(6.7, 1.02, s * 1.38), P(7.32, 1.02, s * 1.38), P(7.32, 1.03, s * 1.39), P(6.7, 1.03, s * 1.39)], [P(6.7, 1.32, s * 1.17), P(7.32, 1.32, s * 1.17), P(7.32, 1.33, s * 1.18), P(6.7, 1.33, s * 1.18)]); doors.poly('black', [[6.7, .75], [7.32, .75], [7.32, 1.12], [6.7, 1.12]].map(([x, z]) => { const a = z < .8 ? nacB(x) - .006 : 1.17; return P(x, a, s * (z < .8 ? z : 1.12)); }));
   }
-  const D = doors.done(jet), C = can.done(jet), M = crew.done(jet), body3 = k.done(jet); M.visible = false;
+  const D = doors.done(jet), C = can.done(jet), M = crew.done(jet), body3 = k.done(jet); 
   jet.traverse(o => { if (o.userData.m === 'glass3') { o.castShadow = false; o.receiveShadow = false; o.renderOrder = 5; } if (o.userData.m === 'hud') o.castShadow = false; });
   const axis = P(2.86, 1.94, .45).sub(P(4.93, 2.48, .45)).normalize(), q = { gear: 1, can: 0, bank: 0 };
   const go = (v, t, r) => v + clamp(t - v, -r, r);
@@ -148,7 +148,7 @@ export function buildJet(low = false) {
     q.gear = go(q.gear, +st.tren, dt / 1.6); q.can = go(q.can, +st.cabina, dt / 1.8); const e = smooth(0, 1, q.gear), up = 1 - e;
     for (const [g, a, r] of gear) { g.quaternion.setFromAxisAngle(a, r * up * (a.x ? -1 : 1)); g.scale.setScalar(up > .75 ? lerp(1, .5, (up - .75) * 4) : 1); g.visible = q.gear > .02; } D.visible = q.gear > .04;
     C.quaternion.setFromAxisAngle(axis, smooth(0, 1, q.can) * 1.15);
-    const f = st.mode === 'vuelo'; M.visible = f; if (f && st.move) { jet.rotation.set(Math.sin(tm * .33) * .16, 0, Math.sin(tm * .41 + 1) * .035 + .03); jet.position.y = 6 + Math.sin(tm * .5) * 1.2; }
+    const f = st.mode === 'vuelo'; M.visible = st.piloto; if (f && st.move) { jet.rotation.set(Math.sin(tm * .33) * .16, 0, Math.sin(tm * .41 + 1) * .035 + .03); jet.position.y = 6 + Math.sin(tm * .5) * 1.2; }
   }
   return { group: jet, spin, edges: creaseLines(jet, 28), tick, busy: () => q.gear % 1 || q.can % 1, parts: { gear, canopy: C, doors: D } };
 }
