@@ -28,7 +28,7 @@ export function skinMaterial(tex, color, o) {
 export function jetMaterials(mats, paint) {
   Object.assign(mats, {
     plain: std(paint, .5, .1), white: std(0xcfd3d3, .6), dark: std(0x17191b, .72), black: std(0x040505, .95), tyre: std(0x26282a, .92), rubber: std(0x0c0d0e, .7), steel: std(0xb9bec1, .28, .8), leg: std(0xd2d5d6, .38, .2), burnt: std(0x6d675f, .4, .88), hot: std(0x7d6a58, .5, .7),
-    seat: std(0x24271f, .92), pad: std(0x3f4438, .95), red: std(0xb01d1d, .4), helmet: std(0xb9bdbd, .22), suit: std(0x47523c, .95), visor: std(0x0a0c0e, .04, .7), strap: std(0x8d8a72, .9), brass: std(0xa8844a, .35, .9),
+    seat: std(0x24271f, .92), pad: std(0x3f4438, .95), red: std(0xb01d1d, .4), helmet: std(0xb9bdbd, .22), suit: std(0x47523c, .95), visor: std(0x0a0c0e, .04, .7), strap: std(0x8d8a72, .9), sidew: std(0x55595c, .42, .2), bomb: std(0x4c5145, .7), band: std(0xb9a33a, .6), seeker: std(0x0b0d10, .08, .5), brass: std(0xa8844a, .35, .9),
     screen: std(0x04120e, .15, 0, { emissive: 0x2fae7c, emissiveIntensity: .5 }), hud: std(0x9fe0c0, .05, 0, { transparent: true, opacity: .16, depthWrite: false }),
     lampR: std(0xff2a1a, .3, 0, { emissive: 0xff2010, emissiveIntensity: 2.2 }), lampG: std(0x19d36a, .3, 0, { emissive: 0x10d060, emissiveIntensity: 1.8 }), lampW: std(0xffffff, .3, 0, { emissive: 0xffffff, emissiveIntensity: 1.4 })
   });
@@ -67,3 +67,7 @@ export function pilot(c, P, x, y) {
 }
 // body of revolution along the fuselage axis: profile [[x, radius], ...]
 export function spindle(k, P, m, y, z, prof, seg = 40) { k.grid(m, prof.map(([x, r]) => range(0, Math.PI * 2, seg).map(a => P(x, y + r * Math.sin(a), z + r * Math.cos(a))))); }
+// four fins around a store
+export function fins(k, P, m, x0, x1, X0t, X1t, y, z, r, h, w, rot = .785) { for (let i = 0; i < 4; i++) { const a = rot + i * 1.5708, c = Math.cos(a), q = Math.sin(a), pt = (x, R, d) => P(x, y + q * R + c * d, z + c * R - q * d); for (const d of [-1, 1]) k.quad(m, pt(x0, r, d * w), pt(x1, r, d * w), pt(X1t, r + h, d * w * .3), pt(X0t, r + h, d * w * .3)); k.quad(m, pt(x1, r, -w), pt(x1, r, w), pt(X1t, r + h, w * .3), pt(X1t, r + h, -w * .3)); } }
+// laser-guided bomb, x at the tip of its seeker
+export function gbu12(k, P, x, y, z) { const r = .137; spindle(k, P, 'seeker', y, z, [[x + 0, .001], [x + 0.01, .035], [x + 0.06, .05], [x + 0.12, .052]], 28); spindle(k, P, 'sidew', y, z, [[x + 0.12, .075], [x + 0.16, .075], [x + 0.2, .05], [x + 0.45, .06], [x + 0.46, .085], [x + 0.7, .09]], 28); spindle(k, P, 'bomb', y, z, [[x + 0.7, .085], [x + 0.9, .115], [x + 1.2, r], [x + 1.8, r], [x + 2.25, .11], [x + 2.55, .07]], 40); spindle(k, P, 'band', y, z, [[x + 1, .1255], [x + 1.05, .1295]], 40); spindle(k, P, 'sidew', y, z, [[x + 2.5, .085], [x + 3.1, .085], [x + 3.12, .05]], 28); fins(k, P, 'sidew', x + 0.48, x + 0.64, x + 0.56, x + 0.64, y, z, .085, .12, .005); fins(k, P, 'sidew', x + 2.6, x + 3.1, x + 2.92, x + 3.12, y, z, .085, .2, .006); }

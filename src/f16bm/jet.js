@@ -3,7 +3,7 @@
 // x = metres aft of the radome tip, y = height above the ground, z = half-breadth (+ = starboard).
 import * as T from 'three';
 import { lerp, clamp, curve, smooth, std, makeKit, creaseLines } from '../comun/kit.js';
-import { range, bez, naca, skinMaterial, jetMaterials, foil, blade, wheel, seat, pilot, spindle } from '../comun/avion.js';
+import { range, bez, naca, skinMaterial, jetMaterials, foil, blade, wheel, seat, pilot, spindle, fins, gbu12 } from '../comun/avion.js';
 import { paint, SHEET } from './pintura.js';
 
 export const S = 10, X0 = 7;
@@ -39,7 +39,7 @@ const onSkirt = (x, y) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { con
 
 export function buildJet(low = false) {
   const mats = {}; jetMaterials(mats, 0x6d7276); mats.skin = skinMaterial(paint(low), 0x6d7276, { x0: X0, ...SHEET, wing: 1.6, soot: 12.1 });
-  Object.assign(mats, { fin: std(0x43474b, .5, .1), amraam: std(0xd9dbda, .38, .05), nosecone: std(0xeae8e2, .3), sidew: std(0x55595c, .42, .2), bomb: std(0x4c5145, .7), band: std(0xb9a33a, .6), blue: std(0x2b5f9c, .5), seeker: std(0x0b0d10, .08, .5), tank: std(0x74797c, .44, .1) });
+  Object.assign(mats, { fin: std(0x43474b, .5, .1), amraam: std(0xd9dbda, .38, .05), nosecone: std(0xeae8e2, .3), blue: std(0x2b5f9c, .5), tank: std(0x74797c, .44, .1) });
   mats.glass3 = new T.MeshPhysicalMaterial({ color: 0x3a2f20, roughness: .02, metalness: .55, transparent: true, opacity: .46, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: .02, iridescence: 1, iridescenceIOR: 1.75, iridescenceThicknessRange: [260, 420] });
   const Kit = makeKit(P, S, mats), jet = new T.Group(), k = new Kit('celula'), at = (x, [z, y], s) => P(x, y, z * s), n = low ? 90 : 170;
 
@@ -126,7 +126,7 @@ export function buildJet(low = false) {
   // ---- stores
   const arms = new Kit('armamento');
   spindle(arms, P, 'tank', .60, 0, [[5.12, .001], [5.14, .02], [5.25, .075], [5.5, .16], [5.85, .24], [6.3, .3], [6.8, .325], [8.4, .325], [9.0, .29], [9.6, .2], [10.1, .1], [10.35, .035], [10.38, .001]], 64); for (const s of [1, -1]) blade(arms, P, 'tank', [[9.55, .6], [10.25, .6]], [[9.9, .6], [10.3, .6]], .012, .006); arms.loft('plain', [P(6.5, .9, -.05), P(8.6, .9, -.05), P(8.6, .9, .05), P(6.5, .9, .05)], [P(6.35, .99, -.06), P(8.75, .97, -.06), P(8.75, .97, .06), P(6.35, .99, .06)]);
-  const cross = (m, x0, x1, X0t, X1t, y, z, r, h, w, rot = .785) => { for (let i = 0; i < 4; i++) { const a = rot + i * 1.5708, c = Math.cos(a), q = Math.sin(a), pt = (x, R, d) => P(x, y + q * R + c * d, z + c * R - q * d); for (const d of [-1, 1]) arms.quad(m, pt(x0, r, d * w), pt(x1, r, d * w), pt(X1t, r + h, d * w * .3), pt(X0t, r + h, d * w * .3)); arms.quad(m, pt(x1, r, -w), pt(x1, r, w), pt(X1t, r + h, w * .3), pt(X1t, r + h, -w * .3)); } };
+  const cross = (...a) => fins(arms, P, ...a);
   for (const s of [1, -1]) {
     // AIM-120 on the wingtip
     { const z = s * 4.72, y = 1.83, r = .089; spindle(arms, P, 'nosecone', y, z, [[7.2, .001], [7.215, .014], [7.32, .042], [7.5, .072], [7.68, r]], 36); spindle(arms, P, 'amraam', y, z, [[7.68, r], [10.7, r], [10.82, .078], [10.86, .06]], 36); arms.cyl('black', P(10.8, y, z), P(10.862, y, z), .055, .055, 24); for (const x of [8.35, 8.8, 9.7]) spindle(arms, P, 'blue', y, z, [[x, r + .0012], [x + .05, r + .0012]], 36); for (const x of [8.0, 8.6, 10.2]) spindle(arms, P, 'dark', y, z, [[x, r + .001], [x + .008, r + .001]], 36); cross('sidew', 9.05, 9.5, 9.42, 9.5, y, z, r, .16, .006); cross('sidew', 10.35, 10.75, 10.62, 10.78, y, z, r, .22, .007); }
@@ -134,7 +134,7 @@ export function buildJet(low = false) {
     { const z = s * 3.92, y = 1.5, r = .064; arms.loft('plain', [P(8.55, y + .1, z - .035), P(10.3, y + .1, z - .035), P(10.3, y + .1, z + .035), P(8.55, y + .1, z + .035)], [P(8.75, 1.79, z - .025), P(10.0, 1.8, z - .025), P(10.0, 1.8, z + .025), P(8.75, 1.79, z + .025)]); spindle(arms, P, 'seeker', y, z, [[7.72, .001], [7.73, .025], [7.77, .042], [7.83, .05]], 30); spindle(arms, P, 'sidew', y, z, [[7.83, .05], [7.9, r], [10.6, r], [10.68, .055]], 32); spindle(arms, P, 'band', y, z, [[8.75, r + .001], [8.79, r + .001]], 32); cross('sidew', 8.08, 8.3, 8.24, 8.32, y, z, r, .16, .005); cross('sidew', 10.15, 10.62, 10.45, 10.64, y, z, r, .22, .006); }
     // GBU-12 on the two inner stations
     for (const zz of [2.95, 1.98]) { const z = s * zz, y = 1.33, r = .137, x = zz > 2.5 ? .35 : 0; arms.loft('plain', [P(7.9 + x, y + r - .01, z - .045), P(9.7 + x * .3, y + r - .01, z - .045), P(9.7 + x * .3, y + r - .01, z + .045), P(7.9 + x, y + r - .01, z + .045)], [P(7.7 + x, 1.8, z - .055), P(9.75 + x * .3, 1.8, z - .055), P(9.75 + x * .3, 1.8, z + .055), P(7.7 + x, 1.8, z + .055)]);
-      spindle(arms, P, 'seeker', y, z, [[7.5 + x, .001], [7.51 + x, .035], [7.56 + x, .05], [7.62 + x, .052]], 28); spindle(arms, P, 'sidew', y, z, [[7.62 + x, .075], [7.66 + x, .075], [7.7 + x, .05], [7.95 + x, .06], [7.96 + x, .085], [8.2 + x, .09]], 28); spindle(arms, P, 'bomb', y, z, [[8.2 + x, .085], [8.4 + x, .115], [8.7 + x, r], [9.3 + x, r], [9.75 + x, .11], [10.05 + x, .07]], 40); spindle(arms, P, 'band', y, z, [[8.5 + x, .1255], [8.55 + x, .1295]], 40); spindle(arms, P, 'sidew', y, z, [[10.0 + x, .085], [10.6 + x, .085], [10.62 + x, .05]], 28); cross('sidew', 7.98 + x, 8.14 + x, 8.06 + x, 8.14 + x, y, z, .085, .12, .005); cross('sidew', 10.1 + x, 10.6 + x, 10.42 + x, 10.62 + x, y, z, .085, .2, .006); }
+      gbu12(arms, P, 7.5 + x, y, z); }
   }
   const A = arms.done(jet), D = doors.done(jet), C = can.done(jet), M = crew.done(jet); k.done(jet); M.visible = false;
   jet.traverse(o => { if (o.userData.m === 'glass3') { o.castShadow = o.receiveShadow = false; o.renderOrder = 5; } if (o.userData.m === 'hud') o.castShadow = false; });

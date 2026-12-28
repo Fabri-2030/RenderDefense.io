@@ -5,7 +5,7 @@ import { patched } from './kit.js';
 import { createSky } from './cielo.js';
 import { createImage } from './imagen.js';
 
-/* cfg: { Water (class, only for the sea), group, spin, edges, floorY, frame, modes:[id], views, details, toggles, start, hour, tick }
+/* cfg: { Water (class, only for the sea), group, spin, edges, floorY, frame, modes:[id], views, details, toggles, start, hour, tick, reach (half size covered by shadows), far (furthest camera) }
    modes: mar | pista | vuelo | estudio. A view is [label, direction, width framed, target, mode it needs?]. */
 export function createViewer(cfg) {
 // The hull is drawn double-sided, so push the shadow lookup towards the light whichever way each face winds.
@@ -26,10 +26,10 @@ let dirty = 2; const wake = (light = true) => { still = 0; if (light) dirty = 2;
 cv.addEventListener('webglcontextlost', () => fail('El navegador pausó la placa de video. Recuperando el modelo…')); cv.addEventListener('webglcontextrestored', () => location.reload());
  R.toneMapping = T.NoToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, 1, 6000), ctl = new OrbitControls(cam, cv);
-Object.assign(ctl, { enableDamping: true, dampingFactor: .06, minDistance: 14, maxDistance: 620, zoomSpeed: .8, autoRotateSpeed: .9 });
+Object.assign(ctl, { enableDamping: true, dampingFactor: .06, minDistance: 14, maxDistance: (cfg.far ?? 600) + 20, zoomSpeed: .8, autoRotateSpeed: .9 });
 
 const { group: ship, spin = [], edges = [] } = cfg; scene.add(ship);
-const sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -86, right: 86, top: 60, bottom: -60, near: 10, far: 420 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(sun, sun.target);
+const sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -(cfg.reach ?? 86), right: cfg.reach ?? 86, top: cfg.reach ?? 60, bottom: -(cfg.reach ?? 60), near: 10, far: 420 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(sun, sun.target);
 const fill = new T.DirectionalLight(0xe6edf5, 0); scene.add(fill); const bounce = new T.HemisphereLight(0x000000, 0xc9c5bd, 0); scene.add(bounce); // light coming back up from the ground, the sea or the clouds
 
 // ---- sky
@@ -140,7 +140,7 @@ function mode(id) {
 const V3 = (...a) => new T.Vector3(...a), VIEWS = cfg.views, DET = cfg.details;
 let fly = null;
 function flyTo(dir, w, tgt) {
-  const as = cam.aspect, f = Math.tan(cam.fov * Math.PI / 360), dist = Math.min(600, Math.max(w / 2 / f / as, w * (cfg.frame ?? .36) / 2 / f)), off = innerWidth > 760 && !document.body.classList.contains('min') ? innerWidth / (innerWidth - 224) : 1.04; const p1 = V3(...dir).normalize().multiplyScalar(dist * off).add(tgt);
+  const as = cam.aspect, f = Math.tan(cam.fov * Math.PI / 360), dist = Math.min(cfg.far ?? 600, Math.max(w / 2 / f / as, w * (cfg.frame ?? .36) / 2 / f)), off = innerWidth > 760 && !document.body.classList.contains('min') ? innerWidth / (innerWidth - 224) : 1.04; const p1 = V3(...dir).normalize().multiplyScalar(dist * off).add(tgt);
   if (calm) { cam.position.copy(p1); ctl.target.copy(tgt); return; }
   const s0 = new T.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)), s1 = new T.Spherical().setFromVector3(p1.clone().sub(tgt)); let d = s1.theta - s0.theta; d -= Math.PI * 2 * Math.round(d / Math.PI / 2); fly = { t: 0, s0, s1, d, a: ctl.target.clone(), b: tgt.clone() }; ctl.enabled = false;
 }
@@ -194,7 +194,7 @@ function frame(now) {
   image.render(scene, cam, still > 6);
   if (st.tags) tagEl.forEach((el, i) => { tv.copy(tagD[i][3]); tv.y += tagD[i][5] ?? 4; tv.applyMatrix4(ship.matrixWorld).project(cam); const hid = tv.z > 1 || (tagD[i][4] && !tagD[i][4].includes(st.mode)); el.style.display = hid ? 'none' : ''; el.style.transform = `translate(-50%,-100%) translate(${(tv.x * .5 + .5) * innerWidth}px,${(-tv.y * .5 + .5) * innerHeight}px)`; });
 }
-{ const v = VIEWS[cfg.start]; const f = Math.tan(cam.fov * Math.PI / 360), d = Math.min(600, Math.max(v[2] / 2 / f / cam.aspect, v[2] * (cfg.frame ?? .36) / 2 / f)) * (innerWidth > 760 ? innerWidth / (innerWidth - 224) : 1.04); ctl.target.copy(v[3]); cam.position.copy(V3(...v[1]).normalize().multiplyScalar(d).add(v[3])); ctl.update(); } mode(cfg.modes[0]); ready = true; sync(); document.querySelector(`[data-v=${cfg.start}]`).setAttribute('aria-pressed', true);
+{ const v = VIEWS[cfg.start]; const f = Math.tan(cam.fov * Math.PI / 360), d = Math.min(cfg.far ?? 600, Math.max(v[2] / 2 / f / cam.aspect, v[2] * (cfg.frame ?? .36) / 2 / f)) * (innerWidth > 760 ? innerWidth / (innerWidth - 224) : 1.04); ctl.target.copy(v[3]); cam.position.copy(V3(...v[1]).normalize().multiplyScalar(d).add(v[3])); ctl.update(); } mode(cfg.modes[0]); ready = true; sync(); document.querySelector(`[data-v=${cfg.start}]`).setAttribute('aria-pressed', true);
 const api = { image, get share() { return image.share; }, sky3, st, mode, light, cam, ctl, scene, R, ship, go, VIEWS, DET, sun, edges, flyDone: () => { if (fly) fly.t = .999; } };
 const begin = () => requestAnimationFrame(t => { last = t; wake(); frame(t); $('load')?.remove(); });
 R.compileAsync(scene, cam).then(begin, begin); // shaders compile off the main thread

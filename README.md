@@ -7,6 +7,7 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | **FCX20** (`src/fcx20`) | Vista lateral y vista en perspectiva | Mar, estudio |
 | **M-346** (`src/m346`) | Plano de tres vistas con escala en metros | Pista, vuelo, estudio |
 | **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos | Vuelo, pista, estudio |
+| **MQ-9** (`src/mq9`) | Plano de tres vistas acotado en pies y fotos | Vuelo, pista, estudio |
 
 ## Usar
 
@@ -28,6 +29,7 @@ npm run offline   # archivos sueltos en offline/
 - `src/comun/cielo.js`: cielo y nubes con volumen. Se calculan una vez por cada hora del día y después solo se consultan.
 - `src/comun/imagen.js`: etapas de la imagen (sombra de contacto, resplandor, contraste y nitidez).
 - `src/comun/avion.js`: piezas y pintura comunes a los aviones.
+- `src/comun/calcos.js`: líneas de paneles, carteles y escarapelas.
 - `src/comun/plantilla.html`: página y estilos del visor.
 - `src/comun/modelos.js`: lista de modelos y textos del menú.
 - `src/menu.html`: menú principal.
@@ -48,3 +50,4 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 - **FCX20:** proporciones según los planos, sin escala real. El frente del puente, el fondo del casco y los accesorios de proa son aproximados.
 - **M-346:** medidas exteriores tomadas del plano. El interior de la cabina, los conductos, las toberas y el mecanismo del tren son aproximados.
 - **F-16BM:** perfil tomado del plano; el largo de la vista superior se ajustó al del perfil, porque en el plano no coinciden. El interior de la cabina, la tobera, el tren y las inscripciones chicas son aproximados. El armamento sigue el plano y la foto; la matrícula M-1008 es la del plano.
+- **MQ-9:** medidas tomadas de las cotas del plano, incluida la envergadura de 86 pies. El sensor, las antenas, el armamento, la pintura y la matrícula salen de las fotos. El mecanismo del tren y el interior del motor son aproximados.
