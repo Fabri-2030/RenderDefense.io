@@ -8,6 +8,7 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | **M-346** (`src/m346`) | Plano de tres vistas con escala en metros | Pista, vuelo, estudio |
 | **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos | Vuelo, pista, estudio |
 | **MQ-9** (`src/mq9`) | Plano de tres vistas acotado en pies y fotos | Vuelo, pista, estudio |
+| **Daegu 821** (`src/daegu`) | Diez imágenes en perspectiva | Mar, estudio |
 
 ## Usar
 
@@ -30,6 +31,7 @@ npm run offline   # archivos sueltos en offline/
 - `src/comun/imagen.js`: etapas de la imagen (sombra de contacto, resplandor, contraste y nitidez).
 - `src/comun/avion.js`: piezas y pintura comunes a los aviones.
 - `src/comun/calcos.js`: líneas de paneles, carteles y escarapelas.
+- `src/comun/barco.js`: acero pintado común a los barcos.
 - `src/comun/plantilla.html`: página y estilos del visor.
 - `src/comun/modelos.js`: lista de modelos y textos del menú.
 - `src/menu.html`: menú principal.
@@ -51,3 +53,4 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 - **M-346:** medidas exteriores tomadas del plano. El interior de la cabina, los conductos, las toberas y el mecanismo del tren son aproximados.
 - **F-16BM:** perfil tomado del plano; el largo de la vista superior se ajustó al del perfil, porque en el plano no coinciden. El interior de la cabina, la tobera, el tren y las inscripciones chicas son aproximados. El armamento sigue el plano y la foto; la matrícula M-1008 es la del plano.
 - **MQ-9:** medidas tomadas de las cotas del plano, incluida la envergadura de 86 pies. El sensor, las antenas, el armamento, la pintura y la matrícula salen de las fotos. El mecanismo del tren y el interior del motor son aproximados.
+- **Daegu 821:** no hay plano. Las medidas salen de reconstruir la cámara de cada imagen, con 122 m de eslora como escala. Los equipos chicos de cubierta y lo que ninguna imagen muestra son aproximados.
