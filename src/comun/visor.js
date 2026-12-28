@@ -156,18 +156,28 @@ const tog = (id, k, f) => { const b = $(id), s = () => { b.setAttribute('aria-pr
 for (const [k, v] of extra) { st[k] = !!v[1]; tog('x-' + k, k); } const sync = () => extra.forEach(([k]) => $('x-' + k).setAttribute('aria-pressed', st[k]));
 tog('rot', 'rot', () => { ctl.autoRotate = st.rot; }); tog('mov', 'move'); tog('lin', 'lines', () => edges.forEach(l => { l.visible = st.lines; })); tog('ref', 'tags', () => { $('tags').hidden = !st.tags; if (st.tags) $('hint').classList.add('off'); });
 $('pan').onclick = () => { const o = document.body.classList.toggle('min'); $('pan').setAttribute('aria-expanded', !o); $('pan').textContent = o ? 'Mostrar controles' : 'Ocultar controles'; size(); };
-// wheel and arrow keys add to a pending move that eases out, instead of jumping a step
-const ease = { zoom: 0, th: 0, ph: 0 }, sph = new T.Spherical(), tmpV = new T.Vector3();
-cv.addEventListener('wheel', e => { e.preventDefault(); e.stopImmediatePropagation(); const d = e.deltaY * (e.deltaMode === 1 ? 18 : 1) * (e.ctrlKey ? 6 : 1); ease.zoom = T.MathUtils.clamp(ease.zoom + T.MathUtils.clamp(d, -160, 160) * .0016, -1.1, 1.1); $('hint').classList.add('off'); wake(false); }, { capture: true, passive: false });
+// Trackpad: two fingers sliding turn the model (with Shift they move it), a pinch zooms; no click needed. Every gesture adds to a
+// pending move that eases out, instead of jumping a step. Browsers report a pinch as a wheel with Ctrl; Safari has its own events.
+const ease = { zoom: 0, th: 0, ph: 0, x: 0, y: 0 }, sph = new T.Spherical(), tmpV = new T.Vector3(), overModel = e => !e.target.closest?.('#side,#bar');
+const letGo = () => { if (fly) { fly = null; ctl.enabled = true; } }, zoomBy = z => { letGo(); ease.zoom = T.MathUtils.clamp(ease.zoom + z, -1.1, 1.1); wake(false); }, moved = () => { document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', false)); $('hint').classList.add('off'); };
+addEventListener('wheel', e => {
+  if (e.ctrlKey) e.preventDefault(); if (!overModel(e)) return; e.preventDefault(); e.stopImmediatePropagation(); letGo(); moved();
+  const u = e.deltaMode === 1 ? 18 : 1, c = d => T.MathUtils.clamp(d * u, -160, 160);
+  if (e.ctrlKey) return zoomBy(T.MathUtils.clamp(e.deltaY * u * 6, -160, 160) * .0016);
+  if (e.shiftKey) { ease.x += c(e.deltaX); ease.y += c(e.deltaY); } else { ease.th += c(e.deltaX) * .0034; ease.ph += c(e.deltaY) * .0034; } wake(false);
+}, { capture: true, passive: false });
+if (!matchMedia('(pointer: coarse)').matches) { let was = 1; for (const n of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(n, e => { e.preventDefault(); if (n === 'gesturestart') was = 1; if (e.scale > 0 && overModel(e)) { zoomBy(-Math.log(e.scale / was)); was = e.scale; moved(); } }, { passive: false }); }
 function glide(dt) {
-  if (Math.abs(ease.zoom) + Math.abs(ease.th) + Math.abs(ease.ph) < 2e-4) { ease.zoom = ease.th = ease.ph = 0; return; }
-  const k = 1 - Math.exp(-dt * 8); sph.setFromVector3(tmpV.copy(cam.position).sub(ctl.target)); sph.radius = T.MathUtils.clamp(sph.radius * Math.exp(ease.zoom * k), ctl.minDistance, ctl.maxDistance); sph.theta += ease.th * k; sph.phi = T.MathUtils.clamp(sph.phi + ease.ph * k, .01, ctl.maxPolarAngle);
+  if (Math.abs(ease.zoom) + Math.abs(ease.th) + Math.abs(ease.ph) + (Math.abs(ease.x) + Math.abs(ease.y)) * .002 < 2e-4) { for (const n in ease) ease[n] = 0; return; }
+  const k = 1 - Math.exp(-dt * 12);
+  if (ease.x || ease.y) { const p = 2 * cam.position.distanceTo(ctl.target) * Math.tan(cam.fov * Math.PI / 360) / innerHeight * k, d = tmpV.set(ease.x * p, -ease.y * p, 0).applyQuaternion(cam.quaternion); cam.position.add(d); ctl.target.add(d); }
+  sph.setFromVector3(tmpV.copy(cam.position).sub(ctl.target)); sph.radius = T.MathUtils.clamp(sph.radius * Math.exp(ease.zoom * k), ctl.minDistance, ctl.maxDistance); sph.theta += ease.th * k; sph.phi = T.MathUtils.clamp(sph.phi + ease.ph * k, .01, ctl.maxPolarAngle);
   for (const n in ease) ease[n] *= 1 - k; cam.position.setFromSpherical(sph).add(ctl.target);
 }
 for (const e of ['click', 'input', 'resize']) addEventListener(e, () => wake(), { passive: true }); // turning the camera is noticed on its own
-ctl.addEventListener('start', () => { document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', false)); $('hint').classList.add('off'); });
-const grab = e => { if (e.target === cv && fly) { fly = null; ctl.enabled = true; } }; addEventListener('pointerdown', grab, true); addEventListener('wheel', grab, { capture: true, passive: true }); // the hand always wins over a camera move
-addEventListener('keydown', e => { if (e.target.matches('input')) return; const k = e.key, i = +k - 1, ks = Object.keys(VIEWS); if (ks[i]) go(ks[i]); else if (/^Arrow/.test(k)) { e.preventDefault(); wake(false); if (k === 'ArrowLeft') ease.th -= .16; if (k === 'ArrowRight') ease.th += .16; if (k === 'ArrowUp') ease.ph -= .1; if (k === 'ArrowDown') ease.ph += .1; } });
+ctl.addEventListener('start', moved);
+addEventListener('pointerdown', e => { if (e.target === cv) letGo(); }, true); // the hand always wins over a camera move
+addEventListener('keydown', e => { if (e.target.matches('input')) return; const k = e.key, i = +k - 1, ks = Object.keys(VIEWS); if (ks[i]) go(ks[i]); else if (/^[-+=]$/.test(k) && !e.metaKey && !e.ctrlKey) zoomBy(k === '-' ? .2 : -.2); else if (/^Arrow/.test(k)) { e.preventDefault(); wake(false); if (k === 'ArrowLeft') ease.th -= .16; if (k === 'ArrowRight') ease.th += .16; if (k === 'ArrowUp') ease.ph -= .1; if (k === 'ArrowDown') ease.ph += .1; } });
 
 function size() { const w = innerWidth, h = innerHeight; const dpr = Math.min(devicePixelRatio, 2), px = Math.min(1, Math.sqrt((low ? 2.6e6 : 8.5e6) / (w * h * dpr * dpr))) * dpr; R.setPixelRatio(px); R.setSize(w, h, false); image.size(cv.width, cv.height); wake(); cam.aspect = w / h; const min = document.body.classList.contains('min'), wide = w > 760; cam.setViewOffset(w, h, min || !wide ? 0 : 112, min ? 0 : wide ? 46 : -h * .15, w, h); // keep the model clear of the panels
   cam.updateProjectionMatrix(); } addEventListener('resize', size); size();

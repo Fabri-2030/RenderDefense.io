@@ -15,7 +15,9 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 
 El sitio abre en un menú para elegir el modelo. Para verlos sin internet, abrí cualquiera de los archivos de `offline/` con doble clic: cada uno es un solo archivo.
 
-- Arrastrar: girar. Rueda o pellizco: acercar. Clic derecho: desplazar.
+- Touchpad: dos dedos giran, el pellizco acerca, Shift con dos dedos mueve el modelo de lugar. No hace falta hacer clic.
+- Mouse: la rueda gira, Ctrl con la rueda o las teclas + y - acercan. Arrastrar gira y el clic derecho mueve de lugar.
+- Celular: un dedo gira, el pellizco acerca, dos dedos mueven de lugar.
 - Flechas: girar. Números: cambiar de vista.
 
 ## Modificar
