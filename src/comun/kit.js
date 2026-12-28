@@ -36,7 +36,10 @@ return class Kit {
     let g = geo.index ? geo.toNonIndexed() : geo;
     const o = this.b[m] ||= { p: [], n: [] };
     const p = g.attributes.position.array, n = g.attributes.normal.array;
-    for (let i = 0; i < p.length; i += 3) { o.p.push(p[i] - this.pv.x, p[i + 1] - this.pv.y, p[i + 2] - this.pv.z); o.n.push(n[i], n[i + 1], n[i + 2]); }
+    for (let i = 0; i < p.length; i += 9) { // triangles without area have no normal and would shine as stray dots
+      const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z); if (!(l > 1e-9)) continue;
+      for (let j = i; j < i + 9; j += 3) { const ok = Math.hypot(n[j], n[j + 1], n[j + 2]) > .5; o.p.push(p[j] - this.pv.x, p[j + 1] - this.pv.y, p[j + 2] - this.pv.z); o.n.push(ok ? n[j] : x / l, ok ? n[j + 1] : y / l, ok ? n[j + 2] : z / l); }
+    }
   }
   tris(m, pts) { const g = new T.BufferGeometry().setFromPoints(pts); g.computeVertexNormals(); this.add(m, g); }
   quad(m, a, b, c, d) { this.tris(m, [a, b, c, a, c, d]); }

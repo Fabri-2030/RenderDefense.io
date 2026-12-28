@@ -9,7 +9,7 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos | Vuelo, pista, estudio |
 | **MQ-9** (`src/mq9`) | Plano de tres vistas acotado en pies y fotos | Vuelo, pista, estudio |
 | **Daegu 821** (`src/daegu`) | Diez imágenes en perspectiva | Mar, estudio |
-| **KDX-III 995** (`src/kdx3`) | Una captura en perspectiva y miniaturas | Mar, estudio |
+| **Arleigh Burke 51** (`src/burke`) | Vista lateral, perspectivas y fotos; lleva un Sea Hawk (`src/comun/seahawk.js`, compartido con el FCX20) | Mar, estudio |
 | **Hobart 39** (`src/hobart`) | Trece imágenes en perspectiva y fotos públicas | Mar, estudio |
 | **Columbia** (`src/columbia`) | Once imágenes en perspectiva | Superficie, sumergido, estudio |
 | **Scorpène** (`src/scorpene`) | Vistas de los dos lados, de popa y en perspectiva | Superficie, sumergido, estudio |

@@ -4,21 +4,11 @@ import * as T from 'three';
 import { lerp, clamp, interp, patched, std, makeKit, makeFine, creaseLines } from '../comun/kit.js';
 import { PLATING, NONSKID, FITTING, MESH } from '../comun/acero.js';
 import { makeParts } from '../comun/piezas.js';
+import { seahawk, heliMats } from '../comun/seahawk.js';
 export const S = 0.1;
 export const P = (X, Y, Z = 0) => new T.Vector3((X - 820) * S, (520 - Y) * S, Z * S);
 
 export const mats = {};
-const HELI = `
- vec2 h=vec2(vP.x/.1+820.,520.-vP.y/.1);
- float c=smoothstep(.48,.54,vn(h*.055+3.)*.7+vn(h*.13)*.3);
- diffuseColor.rgb=mix(vec3(.21,.22,.26),vec3(.085,.09,.105),c);
- bool gl=(h.x>247.&&h.x<270.&&h.y>411.+(h.x-247.)*.02&&h.y<416.+(h.x-247.)*.5&&h.y<425.&&(h.x<257.5||h.x>259.));
- gl=gl||(h.y>415.5&&h.y<425.&&((h.x>196.&&h.x<204.)||(h.x>217.&&h.x<224.)));
- float px=max(length(dFdx(vP)),length(dFdy(vP)));float nr=1.-smoothstep(.008,.035,px);
- float sx=6.5-abs(fract(h.x/13.)-.5)*13.,sy=min(abs(h.y-428.),abs(h.y-407.));vec2 dd=abs(h-vec2(212.,422.))-vec2(19.,13.);float dr=abs(max(dd.x,dd.y));float ds=min(min(sx,sy),dr)*.1;
- float sl=1.-smoothstep(.008,.008+max(.012,px*1.2),ds);float rv=length(vec2(abs(ds-.05),(fract((sx<sy?h.y:h.x)/1.1)-.5)*.11));
- if(!gl){diffuseColor.rgb*=1.-.45*sl;diffuseColor.rgb*=.93+.14*vn(h*.35);bmp=(-.004*sl+.0025*(1.-smoothstep(.01,.018,rv)))*nr;}
- if(gl){diffuseColor.rgb=vec3(.006,.014,.018);roughnessFactor=.06;}`;
 mats.grey = patched(std(0x7b8286, .55, .12), PLATING);
 mats.deck = patched(std(0x6b7073, .86, .03), NONSKID);
 mats.black = std(0x0c0d0e, .6);
@@ -28,8 +18,7 @@ mats.glass = std(0x04080a, .06, .3);
 mats.dark = patched(std(0x24272a, .5, .4), FITTING);
 mats.brass = std(0xb08d3c, .32, .85);
 mats.gold = std(0xc09a55, .45, .5);
-mats.heli = patched(std(0xffffff, .38, .2), HELI);
-mats.rotor = std(0x1b1d20, .55, .1);
+Object.assign(mats, heliMats(), { lampR: std(0xff3020, .4, 0, { emissive: 0xff2010, emissiveIntensity: 1.2 }), lampG: std(0x20ff60, .4, 0, { emissive: 0x10e050, emissiveIntensity: 1 }) });
 mats.light = patched(std(0x8f9598, .5, .1), FITTING);
 mats.panel = patched(std(0x878d91, .66, .05), FITTING);
 mats.white = patched(std(0xe4e6e2, .34), FITTING);
@@ -243,18 +232,6 @@ export function buildShip() {
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 16; const v = [], uv = [], ix = [], n = 24; for (let i = 0; i <= n; i++) { const x = lerp(69, 437, i / n), w = sideZ(x, 446); for (const z of [-w, w]) { const p = P(x, 445.6, z); v.push(p.x, p.y, p.z); uv.push((x - 68) / 370, 1 - (z + 104) / 208); } if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const ge = new T.BufferGeometry(); ge.setAttribute('position', new T.Float32BufferAttribute(v, 3)); ge.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); ge.setIndex(ix); ge.computeVertexNormals(); const m = new T.Mesh(ge, new T.MeshStandardMaterial({ map: t, roughness: .92, side: T.DoubleSide })); m.receiveShadow = true; m.userData.m = 'deck'; ship.add(m); }
   // ---- helicopter
-  const heli = new T.Group(); heli.name = 'helicoptero'; const h = new Kit('fuselaje');
-  { const TP = [[40, 409], [60, 410], [70, 410], [120, 407.5], [143, 405], [155, 401], [170, 396], [186, 393.5], [205, 394], [220, 397], [236, 401], [252, 406.5], [264, 413], [274, 420], [281, 425], [285, 429], [286.5, 431.5]], BT = [[40, 420], [118, 420.5], [128, 426], [140, 434], [150, 439], [165, 441], [265, 441], [276, 439.5], [283, 436.5], [286.5, 432.5]], WZ = [[40, 2], [70, 4], [118, 6.5], [135, 11], [152, 16], [175, 18], [240, 18], [258, 16], [272, 11.5], [281, 6.5], [286.5, .6]], rows = [];
-    for (let i = 0; i <= 110; i++) { const t = i / 110, x = lerp(42, 286.5, t < .9 ? t * 1.02 : .918 + (t - .9) * .82), sm = (T_) => (interp(T_, x - 3) + 2 * interp(T_, x) + interp(T_, x + 3)) / 4, a = sm(TP), b = sm(BT), w = sm(WZ), row = []; for (let j = 0; j <= 40; j++) { const q = j / 40 * Math.PI * 2, c = Math.cos(q), s = Math.sin(q); const up = s > 0, e = .62, yy = Math.sign(s) * Math.abs(s) ** (up ? .85 : .6); const ta = up ? 1 - .42 * Math.pow(Math.max(0, yy), 1.6) * clamp((x - 140) / 20, 0, 1) : 1; row.push(P(x, lerp((a + b) / 2 + (b - a) * .1, up ? a : b, Math.abs(yy)), Math.sign(c) * Math.abs(c) ** e * w * ta)); } rows.push(row); }
-    h.grid('heli', rows); h.poly('heli', rows[0].slice(0, -1)); }
-  h.loft('heli', [P(44, 421, -1.6), P(72, 420, -2.4), P(72, 410, -2.4), P(58, 405, -1.6)], [P(44, 421, 1.6), P(72, 420, 2.4), P(72, 410, 2.4), P(58, 405, 1.6)]); h.loft('heli', [P(44, 421, -1.6), P(58, 405, -1.6), P(50, 389, -1.4), P(37, 392, -1.4)], [P(44, 421, 1.6), P(58, 405, 1.6), P(50, 389, 1.4), P(37, 392, 1.4)]);
-  h.loft('heli', [P(46, 418, 2), P(66, 418, 2), P(66, 420, 2), P(46, 420, 2)], [P(44, 420, 32), P(58, 420, 32), P(58, 421, 32), P(44, 421, 32)]);
-  for (const s of [1, -1]) { h.ball('heli', P(170, 436, s * 17), 6, .85, 3.4, 1); h.cyl('dark', P(178, 441, s * 19), P(178, 441, s * 23), 4.4, 4.4, 24); h.cyl('dark', P(270, 442.6, s * 1.2), P(270, 442.6, s * 3), 2.6, 2.6, 20); h.ball('dark', P(158, 400.5, s * 8.5), 3, 1, 1.5, .8); h.ball('dark', P(232, 402, s * 8), 2.4, 1, 1.4, .8); }
-  for (const s of [1, -1]) { N.turnX(q1, 'black', fr(178, 441, s * 19, s * Math.PI / 2), [[.44, 0], [.44, .3], [.4, .38], [.24, .4]], 28); N.turnX(q1, 'light', fr(178, 441, s * 19, s * Math.PI / 2), [[.24, .39], [.2, .42], [.08, .42], [.06, .46], [0, .46]], 20); N.pipe(q1, 'light', fr(178, 432, s * 16), [[0, 0, 0], [.15, -.6, s * .45], [0, -.9, s * .45]], .06, 8); const F = fr(214, 421, s * 18.2); N.bx(fino, 'dark', F, -1.55, -1.3, .1, .16, s * .0 - .03, s * .0 + .05, .01); for (const u of [-1.5]) N.pipe(fino, 'dark', F, [[-1.9, u, 0], [-1.9, u, s * .25], [1.9, u, s * .25], [1.9, u, 0]], .03); }
-  N.pipe(q1, 'light', fr(284, 431), [[0, 0, .25], [.5, .05, .25]], .025, 6); for (const [x, y] of [[150, 402], [128, 407]]) N.bx(fino, 'dark', fr(x, y), -.18, .12, 0, .35, -.02, .02, .008); N.turn(q1, 'dark', fr(201, 397), 0, 0, [[.62, 0], [.5, .25], [.3, .5], [.28, 1.05]], 28);
-  h.cyl('dark', P(270, 442), P(270, 436), 1); h.cyl('dark', P(201, 396), P(201, 385), 2.4); h.done(heli);
-  { const r = new Kit('rotor', P(201, 386)); r.cyl('rotor', P(201, 388), P(201, 384.5), 5.5, 5.5, 24); r.cyl('rotor', P(201, 383.5), P(201, 382), 9.5, 8, 32); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .62, c = Math.cos(a), s = Math.sin(a), at = (d, w, y) => P(201 + c * d - s * w, y, s * d + c * w), dr = d => 386 + (d / 95) ** 2 * 5; r.cyl('rotor', at(4, 0, 386), at(20, 0, 386.2), 1.5, 1.2, 14); r.cyl('dark', at(6, 2.4, 386), at(15, 1.6, 386), .55, .4, 10); r.cyl('light', at(9, -2, 385.4), at(7, -2, 390), .28, .28, 8); r.ball('dark', at(11, 0, 386), 1.9, .7); const rows = []; for (let j = 0; j <= 14; j++) { const d = lerp(16, 95, j / 14), w = j === 14 ? 2 : 3.4; rows.push([at(d, -w, dr(d) + .5), at(d, -w * .3, dr(d) - .5), at(d, w, dr(d) - .2)]); } r.grid('rotor', rows); } spin.push([r.done(heli), 'y', 1.1]); }
-  { const c = P(44, 388.5, 5), r = new Kit('rotorCola', c); r.cyl('rotor', P(44, 388.5, 0), P(44, 388.5, 7), 2.6, 2.6, 16); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .5, u = Math.cos(a), v = Math.sin(a), at = (d, w) => P(44 + u * d - v * w, 388.5 - v * d - u * w, 5); r.loft('rotor', [at(2, -.8), at(7, -.8), at(7, .8), at(2, .8)].map(p => p), [at(2, -.8), at(7, -.8), at(7, .8), at(2, .8)].map(p => p.clone().add(new T.Vector3(0, 0, .1)))); r.loft('rotor', [at(6, -2.1), at(21, -2.1), at(21, 2.1), at(6, 2.1)], [at(6, -2.1), at(21, -2.1), at(21, 2.1), at(6, 2.1)].map(p => p.add(new T.Vector3(0, 0, .06)))); } spin.push([r.done(heli), 'z', 2.4]); }
-  ship.add(heli);
+  seahawk(ship, Kit1, N, fr(201, 445.6, 0, 0, 1.5), { fino, num: '20' });
   q1.done(ship); const edges = creaseLines(ship); fino.done(ship); return { group: ship, spin, edges };
 }
