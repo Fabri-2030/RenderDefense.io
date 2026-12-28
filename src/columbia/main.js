@@ -2,9 +2,9 @@ import { Vector3 } from 'three';
 import { Water } from 'three/addons/objects/Water.js';
 import { createViewer } from '../comun/visor.js';
 import { buildSub, P } from './sub.js';
-const V = (...a) => new Vector3(...a), mid = V(0, 3, 0), bajo = ['estudio'];
+const V = (...a) => new Vector3(...a), mid = V(0, 3, 0), bajo = ['sumergido', 'estudio'];
 window.__v = createViewer({
-  title: 'Columbia', Water, ...buildSub(), floorY: -8.6, shade: 5, reach: 88, hour: 9.5, modes: ['mar', 'estudio'], start: 'tres', wake: [68.6, 5.3, 62, 16, 30],
+  title: 'Columbia', Water, ...buildSub(), floorY: -8.6, shade: 5, reach: 88, hour: 9.5, modes: ['mar', 'sumergido', 'estudio'], start: 'tres', wake: [68.6, 5.3, 62, 16, 30],
   toggles: { tapas: ['Compuertas', true], todas: ['Abrir las 16', false] },
   views: {
     tres: ['Tres cuartos', [.80, .3, -.66], 150, V(2, 3, 0)], estribor: ['Estribor', [0, .05, 1], 172, mid], babor: ['Babor', [0, .05, -1], 172, mid], proa: ['Proa', [1, .1, 0], 70, V(20, 5, 0)], popa: ['Popa', [-.86, .3, -.55], 118, V(-22, 2, 0), bajo],

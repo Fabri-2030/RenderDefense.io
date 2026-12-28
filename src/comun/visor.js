@@ -2,6 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { patched } from './kit.js';
+import { createDeep } from './fondo.js';
 import { createSky } from './cielo.js';
 import { createImage } from './imagen.js';
 
@@ -91,6 +92,18 @@ void main(){
 scene.add(water);
 }
 
+// ---- below the surface: the model stays put and the sea climbs over it, so the camera and every view keep working
+const deep = cfg.modes.includes('sumergido') ? createDeep(low) : null; if (deep) { deep.soak(ship); scene.add(deep.group); }
+// s runs from 0 (surface) to 1 (deep): slow while the hull goes under, then quick until the sea passes the camera
+const dive = { on: false, s: 0, level: 0, under: false }, DIVE = 5; let deepEnv = null;
+const seaLevel = s => s < .75 ? 19 * (s / .75) ** 1.6 : 19 + (Math.max(60, cam.position.y + 10) - 19) * ((s - .75) / .25) ** 1.2;
+function wet(u) { dive.under = u; image.ao.value = +!u; deep.U.uOn.value = +u; deep.group.visible = u; sky.visible = !u; water.visible = !u; ctl.maxPolarAngle = st.mode === 'mar' && !dive.on ? 1.545 : Math.PI; light(); }
+function diveStep(dt) {
+  const down = st.mode === 'sumergido'; dive.s = T.MathUtils.clamp(dive.s + (down ? dt : -dt) / DIVE, 0, 1); dive.level = seaLevel(dive.s); if (dive.s === +down) dive.on = false;
+  water.position.y = dive.level; wu.go.value = T.MathUtils.clamp(1 - dive.level / 14, 0, 1); ship.rotation.z += Math.sin(Math.PI * dive.s) * (down ? -.07 : .05);
+  const u = dive.on ? dive.level > cam.position.y : down; if (u !== dive.under || !dive.on) wet(u);
+}
+
 // ---- concrete apron
 let apron = null;
 if (cfg.modes.includes('pista')) {
@@ -114,7 +127,7 @@ const grid = new T.GridHelper(400, 40, 0x18222a, 0x18222a); grid.material.transp
 
 // ---- state
 const st = { mode: '', hour: cfg.hour ?? 16, rot: false, move: !calm, lines: false, tags: false };
-let envT = 0, ready = false; const out = () => st.mode !== 'estudio';
+let envT = 0, ready = false; const out = () => st.mode !== 'estudio', atSea = () => st.mode === 'mar' || st.mode === 'sumergido';
 const C = (h) => new T.Color(h), mix3 = (t, a, b) => a.clone().lerp(b, t);
 function light() {
   wake();
@@ -123,17 +136,24 @@ function light() {
   const day = T.MathUtils.smoothstep(el, .06, .62);
   skyU.uSun.value.copy(d); skyU.uZen.value.copy(mix3(day, C(0x2f4c78), C(0x2a62a3))); skyU.uHor.value.copy(mix3(day, C(0xc99c86), C(0xa9c9dc))); skyU.uSunC.value.copy(mix3(day, C(0xff9c60), C(0xffeed6)));
   sun.color.copy(mix3(day, C(0xffc79a), C(0xfff3e2))); if (wu) { wu.sunColor.value.copy(sun.color); wu.sunDirection.value.copy(d); }
-  if (out()) { sun.position.copy(d).multiplyScalar(200); sun.intensity = 2.2 + 1.9 * day; fill.intensity = 0; R.toneMappingExposure = 1.02; scene.environmentIntensity = .8; bounce.intensity = { pista: 1.3, vuelo: 1.9, mar: .7 }[st.mode] * (.15 + .85 * day);
-    clearTimeout(envT); const go = () => { sky3.bake(); const t = pm.fromScene(skyScene, 0, 1, 100); seaEnv?.dispose(); seaEnv = t; if (out()) scene.environment = t.texture; wake(); }; seaEnv ? envT = setTimeout(go, 60) : go(); }
+  if (deep) { deep.U.uSunW.value.set(d.x * .55, Math.max(.75, d.y), d.z * .55).normalize(); deep.U.uDay.value = .25 + .75 * day; }
+  if (dive.under) { sun.position.copy(deep.U.uSunW.value).multiplyScalar(200); sun.color.set(0x9fe6e4); sun.intensity = 1.2 + 3.4 * day; fill.intensity = 0; bounce.intensity = .5 * (.3 + .7 * day); R.toneMappingExposure = 1.25; deepEnv?.dispose(); deepEnv = pm.fromScene(deep.envScene, 0, 1, 100); scene.environment = deepEnv.texture; scene.environmentIntensity = 1.15; }
+  else if (out()) { sun.position.copy(d).multiplyScalar(200); sun.intensity = 2.2 + 1.9 * day; fill.intensity = 0; R.toneMappingExposure = 1.02; scene.environmentIntensity = .8; bounce.intensity = { pista: 1.3, vuelo: 1.9, mar: .7 }[st.mode === 'sumergido' ? 'mar' : st.mode] * (.15 + .85 * day);
+    clearTimeout(envT); const go = () => { sky3.bake(); const t = pm.fromScene(skyScene, 0, 1, 100); seaEnv?.dispose(); seaEnv = t; if (out() && !dive.under) scene.environment = t.texture; wake(); }; seaEnv ? envT = setTimeout(go, 60) : go(); }
   else { const az2 = (st.hour - 6) / 12 * Math.PI * 2 + .55; sun.position.set(Math.cos(az2) * 130, 150, Math.sin(az2) * -130); sun.color.set(0xfff6ea); sun.intensity = 2; fill.position.set(-Math.cos(az2) * 100, -70, Math.sin(az2) * 100); fill.intensity = .6; bounce.intensity = 0; scene.environment = roomEnv(); scene.environmentIntensity = .42; R.toneMappingExposure = 1.08; }
   const h = Math.floor(st.hour); $('hv').textContent = out() ? `${h}:${String(Math.round((st.hour - h) * 60)).padStart(2, '0')}` : `${Math.round((st.hour - 6) / 12 * 360)}°`; $('hl').textContent = out() ? 'Hora del día' : 'Giro de la luz';
 }
-const LOW = { mar: 0x3c4a55, pista: 0x6b6a62, vuelo: 0x8fa3b0, estudio: 0 }, NAME = { mar: 'Mar', pista: 'Pista', vuelo: 'Vuelo', estudio: 'Estudio' };
+const LOW = { mar: 0x3c4a55, sumergido: 0x3c4a55, pista: 0x6b6a62, vuelo: 0x8fa3b0, estudio: 0 }, NAME = { mar: 'Mar', sumergido: 'Sumergido', pista: 'Pista', vuelo: 'Vuelo', estudio: 'Estudio' };
 function mode(id) {
-  st.mode = id; const o = out(); sky.visible = o; dome.visible = floor.visible = grid.visible = !o; if (water) water.visible = id === 'mar'; if (apron) apron.visible = id === 'pista';
+  const was = st.mode, o = id !== 'estudio'; st.mode = id; sky.visible = o; dome.visible = floor.visible = grid.visible = !o; if (water) water.visible = id === 'mar'; if (apron) apron.visible = id === 'pista';
   skyU.uFly.value = +(id === 'vuelo'); skyU.uLow.value.set(LOW[id]); ctl.maxPolarAngle = id === 'mar' ? 1.545 : id === 'pista' ? 1.56 : Math.PI;
   document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === id));
-  ship.position.set(0, 0, 0); ship.rotation.set(0, 0, 0); if (o && id !== 'vuelo' && cam.position.y < cfg.floorY + 2) go(cfg.start); if (o && seaEnv) scene.environment = seaEnv.texture; cfg.onMode?.(id, st); if (ready) sync(); light();
+  ship.position.set(0, 0, 0); ship.rotation.set(0, 0, 0); if (o && id !== 'vuelo' && id !== 'sumergido' && cam.position.y < cfg.floorY + 2) go(cfg.start); if (o && seaEnv) scene.environment = seaEnv.texture; cfg.onMode?.(id, st); if (ready) sync();
+  if (deep) { // sail down or up when coming from the sea; anything else, or reduced motion, cuts straight there
+    const down = id === 'sumergido'; if (was !== id) { dive.on = !calm && ready && o && was !== 'estudio'; if (!dive.on) dive.s = +down; }
+    dive.level = seaLevel(dive.s);
+    water.position.y = dive.level; wu.go.value = T.MathUtils.clamp(1 - dive.level / 14, 0, 1); image.ao.value = 1; if (!o) { dive.under = false; deep.U.uOn.value = 0; deep.group.visible = water.visible = false; light(); } else wet(dive.on ? dive.level > cam.position.y : down);
+  } else light();
 }
 
 // ---- cameras: direction from target, width of ship to frame, target
@@ -179,7 +199,7 @@ ctl.addEventListener('start', moved);
 addEventListener('pointerdown', e => { if (e.target === cv) letGo(); }, true); // the hand always wins over a camera move
 addEventListener('keydown', e => { if (e.target.matches('input')) return; const k = e.key, i = +k - 1, ks = Object.keys(VIEWS); if (ks[i]) go(ks[i]); else if (/^[-+=]$/.test(k) && !e.metaKey && !e.ctrlKey) zoomBy(k === '-' ? .2 : -.2); else if (/^Arrow/.test(k)) { e.preventDefault(); wake(false); if (k === 'ArrowLeft') ease.th -= .16; if (k === 'ArrowRight') ease.th += .16; if (k === 'ArrowUp') ease.ph -= .1; if (k === 'ArrowDown') ease.ph += .1; } });
 
-function size() { const w = innerWidth, h = innerHeight; const dpr = Math.min(devicePixelRatio, 2), px = Math.min(1, Math.sqrt((low ? 2.6e6 : 8.5e6) / (w * h * dpr * dpr))) * dpr; R.setPixelRatio(px); R.setSize(w, h, false); image.size(cv.width, cv.height); wake(); cam.aspect = w / h; const min = document.body.classList.contains('min'), wide = w > 760; cam.setViewOffset(w, h, min || !wide ? 0 : 112, min ? 0 : wide ? 46 : -h * .15, w, h); // keep the model clear of the panels
+function size() { const w = innerWidth, h = innerHeight; const dpr = Math.min(devicePixelRatio, 2), px = Math.min(1, Math.sqrt((low ? 2.6e6 : 8.5e6) / (w * h * dpr * dpr))) * dpr; R.setPixelRatio(px); R.setSize(w, h, false); deep?.px(h * px / (2 * Math.tan(cam.fov * Math.PI / 360))); image.size(cv.width, cv.height); wake(); cam.aspect = w / h; const min = document.body.classList.contains('min'), wide = w > 760; cam.setViewOffset(w, h, min || !wide ? 0 : 112, min ? 0 : wide ? 46 : -h * .15, w, h); // keep the model clear of the panels
   cam.updateProjectionMatrix(); } addEventListener('resize', size); size();
 // Moving pictures get lighter if the machine falls behind and sharpen again when it catches up. A still is always full size.
 let beatS = 0, bad = 0, hold = 0, wait = 90, skip = 20; const beat = [], seenCam = new T.Matrix4(); if (devicePixelRatio > 1.4) image.shift(1);
@@ -192,20 +212,22 @@ const tagEl = [...document.querySelectorAll('.tag')], tagD = Object.values(DET),
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last || 0, dt = Math.min(.05, ms / 1000); last = now;
   if (fly) { fly.t = Math.min(1, fly.t + dt / 1.5); const e = fly.t < .5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2; const s = new T.Spherical(T.MathUtils.lerp(fly.s0.radius, fly.s1.radius, e), T.MathUtils.lerp(fly.s0.phi, fly.s1.phi, e), fly.s0.theta + fly.d * e); ctl.target.lerpVectors(fly.a, fly.b, e); cam.position.setFromSpherical(s).add(ctl.target); cam.lookAt(ctl.target); if (fly.t === 1) { fly = null; ctl.enabled = true; ctl.update(); } } else { glide(dt); ctl.update(dt); }
-  if (st.move) { tm += dt; for (const [o, ax, v] of spin) o.rotation[ax] += v * dt; if (wu) { wu.time.value = tm; wu.run.value += dt * 9; } skyU.uRun.value += dt * .035; if (st.mode === 'mar') { ship.rotation.z = Math.sin(tm * .62) * .0065; ship.rotation.x = Math.sin(tm * .47 + 1) * .011; ship.position.y = Math.sin(tm * .7) * .16; } }
-  cfg.tick?.(dt, st, tm); if (['mar', 'pista'].includes(st.mode) && cam.position.y < (st.mode === 'mar' ? 0 : cfg.floorY) + .7) cam.position.y = (st.mode === 'mar' ? 0 : cfg.floorY) + .7;
+  if (st.move) { tm += dt; for (const [o, ax, v] of spin) o.rotation[ax] += v * dt; if (wu) { wu.time.value = tm; wu.run.value += dt * 9; } skyU.uRun.value += dt * .035; if (atSea()) { ship.rotation.z = Math.sin(tm * .62) * .0065; ship.rotation.x = Math.sin(tm * .47 + 1) * .011; ship.position.y = Math.sin(tm * .7) * .16; } }
+  if (dive.on) { if (!st.move) ship.rotation.z = 0; diveStep(dt); } if (dive.under && st.move) { deep.U.uT.value = tm; deep.U.uRunW.value += dt * 7; }
+  if (dive.under) deep.U.uK.value = Math.min(1, 230 / cam.position.distanceTo(ctl.target)); // a far camera (a phone held upright) still gets to see the boat
+  cfg.tick?.(dt, st, tm); if (!dive.on && ['mar', 'pista'].includes(st.mode) && cam.position.y < (st.mode === 'mar' ? 0 : cfg.floorY) + .7) cam.position.y = (st.mode === 'mar' ? 0 : cfg.floorY) + .7;
   // redraw in full while anything moves; otherwise refine the still and then rest
-  const baking = out() && sky3.step(low ? 1 : 2); cam.updateMatrixWorld(); const same = cam.matrixWorld.equals(seenCam); seenCam.copy(cam.matrixWorld);
-  const alive = !same || fly || baking || (st.move && (st.mode === 'mar' || st.mode === 'vuelo' || spin.length)) || cfg.busy?.(); still = alive ? 0 : still + 1;
+  const baking = out() && !dive.under && sky3.step(low ? 1 : 2); cam.updateMatrixWorld(); const same = cam.matrixWorld.equals(seenCam); seenCam.copy(cam.matrixWorld);
+  const alive = !same || fly || baking || dive.on || (st.move && (atSea() || st.mode === 'vuelo' || spin.length)) || cfg.busy?.(); still = alive ? 0 : still + 1;
   if (still > 6 && image.count >= image.max) return; if (alive && !baking) pace(ms); else { beat.length = 0; skip = 4; }
   // shadows only change when the model or the light does, not when the camera turns
-  const turning = cfg.busy?.() || (st.move && (st.mode === 'mar' || st.mode === 'vuelo' || spin.length)); if (turning && ++beatS % 3 === 0) dirty = 1; // slow motions: every third frame is enough
+  const turning = cfg.busy?.() || dive.on || (st.move && (atSea() || st.mode === 'vuelo' || spin.length)); if (turning && ++beatS % 3 === 0) dirty = 1; // slow motions: every third frame is enough
   if (dirty) { dirty--; R.shadowMap.needsUpdate = true; } sun.shadow.radius = (out() ? 3 : 6) + (still > 6 ? image.count % 32 : 0) / 100;
   image.render(scene, cam, still > 6);
   if (st.tags) tagEl.forEach((el, i) => { tv.copy(tagD[i][3]); tv.y += tagD[i][5] ?? 4; tv.applyMatrix4(ship.matrixWorld).project(cam); const hid = tv.z > 1 || (tagD[i][4] && !tagD[i][4].includes(st.mode)); el.style.display = hid ? 'none' : ''; el.style.transform = `translate(-50%,-100%) translate(${(tv.x * .5 + .5) * innerWidth}px,${(-tv.y * .5 + .5) * innerHeight}px)`; });
 }
 { const v = VIEWS[cfg.start]; const f = Math.tan(cam.fov * Math.PI / 360), d = Math.min(cfg.far ?? 600, Math.max(v[2] / 2 / f / cam.aspect, v[2] * (cfg.frame ?? .36) / 2 / f)) * (innerWidth > 760 ? innerWidth / (innerWidth - 224) : 1.04); ctl.target.copy(v[3]); cam.position.copy(V3(...v[1]).normalize().multiplyScalar(d).add(v[3])); ctl.update(); } mode(cfg.modes[0]); ready = true; sync(); document.querySelector(`[data-v=${cfg.start}]`).setAttribute('aria-pressed', true);
-const api = { image, get share() { return image.share; }, sky3, st, mode, light, cam, ctl, scene, R, ship, go, VIEWS, DET, sun, edges, flyDone: () => { if (fly) fly.t = .999; } };
+const api = { image, get share() { return image.share; }, sky3, st, mode, light, cam, ctl, scene, R, ship, go, VIEWS, DET, sun, edges, dive, flyDone: () => { if (fly) fly.t = .999; } };
 const begin = () => requestAnimationFrame(t => { last = t; wake(); frame(t); $('load')?.remove(); });
 R.compileAsync(scene, cam).then(begin, begin); // shaders compile off the main thread
 return api;
