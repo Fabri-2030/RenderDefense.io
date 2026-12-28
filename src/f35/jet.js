@@ -4,6 +4,7 @@ import * as T from 'three';
 import { lerp, clamp, curve, smooth, std, makeKit, creaseLines } from '../comun/kit.js';
 import { range, bez, naca, skinMaterial, jetMaterials, foil, wheel, seat, spindle, fins, gbu12 } from '../comun/avion.js';
 import { pilot, pilotMats, STAND } from '../comun/piloto.js';
+import { afterburner } from '../comun/fuego.js';
 import { paint, SHEET } from './pintura.js';
 
 export const S = 10, X0 = 7.6;
@@ -123,11 +124,13 @@ export function buildJet(lowQ = false) {
   const D = doors.done(jet), C = can.done(jet), M = crew.done(jet), G = foot.done(jet), Q = closed.done(jet), W = arms.done(jet); k.done(jet);
   jet.traverse(o => { if (o.userData.m === 'glass3') { o.castShadow = o.receiveShadow = false; o.renderOrder = 5; } });
   const q = { gear: 0, can: 0, bay: 0 }, go = (v, t, r) => v + clamp(t - v, -r, r);
+  const fire = afterburner(jet, P, S, [{ x: 13.99, y: 1.8, z: 0, r: .385, len: 5.6, inner: [[13.93, .38], [13.75, .41], [13.5, .49], [13.2, .51], [12.62, .49]] }], lowQ);
   function tick(dt, st, tm) {
+    fire.tick(dt, st.posq, tm);
     q.gear = go(q.gear, +st.tren, dt / 1.6); q.can = go(q.can, +st.cabina, dt / 2); q.bay = go(q.bay, +st.bodegas, dt / 1.8); const up = 1 - smooth(0, 1, q.gear), b = smooth(0, 1, q.bay);
     for (const [g, a, r] of gear) { g.quaternion.setFromAxisAngle(a, r * up); g.scale.setScalar(up > .7 ? lerp(1, .45, (up - .7) / .3) : 1); g.visible = q.gear > .02; } D.visible = q.gear > .04; Q.visible = q.bay < .01; W.visible = !Q.visible; for (const [d, a] of bays) { d.visible = !Q.visible; d.rotation.x = a * b; }
     C.rotation.z = -smooth(0, 1, q.can) * .62; const f = st.mode === 'vuelo'; M.visible = st.piloto; G.visible = st.piloto && !f;
     if (f && st.move) { jet.rotation.set(Math.sin(tm * .31) * .2, 0, Math.sin(tm * .39 + 1) * .035 + .035); jet.position.y = 6 + Math.sin(tm * .47) * 1.1; }
   }
-  return { group: jet, spin: [], edges: creaseLines(jet, 28), tick, busy: () => q.gear % 1 || q.can % 1 || q.bay % 1 };
+  return { group: jet, spin: [], edges: creaseLines(jet, 28), tick, busy: st => q.gear % 1 || q.can % 1 || q.bay % 1 || fire.busy(st) };
 }

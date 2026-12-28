@@ -4,8 +4,8 @@ import { buildJet, P } from './jet.js';
 const V = (...a) => new Vector3(...a), mid = V(0, 22, 0), low = matchMedia('(pointer: coarse)').matches, aire = ['estudio', 'vuelo'], suelo = ['pista', 'estudio'];
 window.__v = createViewer({
   title: 'F-16BM', ...buildJet(low), floorY: 0, shade: 9, frame: .56, hour: 9.5, modes: ['vuelo', 'pista', 'estudio'], start: 'tres',
-  toggles: { cabina: ['Cabina abierta', false], tren: ['Tren de aterrizaje', false], armas: ['Armamento', true], piloto: ['Piloto', true] },
-  onMode: (m, st) => { st.tren = m !== 'vuelo'; if (m === 'vuelo') st.cabina = false; },
+  toggles: { cabina: ['Cabina abierta', false], tren: ['Tren de aterrizaje', false], armas: ['Armamento', true], piloto: ['Piloto', true], posq: ['Postquemador', true] },
+  onMode: (m, st) => { st.tren = m !== 'vuelo'; st.posq = m === 'vuelo'; if (m === 'vuelo') st.cabina = false; },
   views: {
     tres: ['Tres cuartos', [.74, .3, -.66], 158, V(2, 21, 0)], perfil: ['Babor', [0, .04, -1], 172, mid], estribor: ['Estribor', [0, .04, 1], 172, mid], frente: ['Frente', [1, .06, 0], 158, V(0, 21, 0)], cola: ['Cola', [-.8, .32, -.6], 158, V(-6, 22, 0)],
     planta: ['Planta', [0, 1, .0012], 230, V(0, 15, 0)], panza: ['Panza', [.35, -.75, -.5], 190, V(0, 18, 0), aire]

@@ -4,6 +4,7 @@ import * as T from 'three';
 import { lerp, clamp, curve, interp, smooth, patched, std, makeKit, creaseLines } from '../comun/kit.js';
 import { skinMaterial } from '../comun/avion.js';
 import { pilot, pilotMats } from '../comun/piloto.js';
+import { afterburner } from '../comun/fuego.js';
 import { paint } from './pintura.js';
 
 export const S = 10;
@@ -144,11 +145,13 @@ export function buildJet(low = false) {
   jet.traverse(o => { if (o.userData.m === 'glass3') { o.castShadow = false; o.receiveShadow = false; o.renderOrder = 5; } if (o.userData.m === 'hud') o.castShadow = false; });
   const axis = P(2.86, 1.94, .45).sub(P(4.93, 2.48, .45)).normalize(), q = { gear: 1, can: 0, bank: 0 };
   const go = (v, t, r) => v + clamp(t - v, -r, r);
+  const fire = afterburner(jet, P, S, [1, -1].map(s => ({ x: 9.96, y: 1.5, z: s * .37, r: .28, len: 3.4, inner: [[9.93, .276], [9.8, .285], [9.52, .285]] })), low);
   function tick(dt, st, tm) {
+    fire.tick(dt, st.posq, tm);
     q.gear = go(q.gear, +st.tren, dt / 1.6); q.can = go(q.can, +st.cabina, dt / 1.8); const e = smooth(0, 1, q.gear), up = 1 - e;
     for (const [g, a, r] of gear) { g.quaternion.setFromAxisAngle(a, r * up * (a.x ? -1 : 1)); g.scale.setScalar(up > .75 ? lerp(1, .5, (up - .75) * 4) : 1); g.visible = q.gear > .02; } D.visible = q.gear > .04;
     C.quaternion.setFromAxisAngle(axis, smooth(0, 1, q.can) * 1.15);
     const f = st.mode === 'vuelo'; M.visible = st.piloto; if (f && st.move) { jet.rotation.set(Math.sin(tm * .33) * .16, 0, Math.sin(tm * .41 + 1) * .035 + .03); jet.position.y = 6 + Math.sin(tm * .5) * 1.2; }
   }
-  return { group: jet, spin, edges: creaseLines(jet, 28), tick, busy: () => q.gear % 1 || q.can % 1, parts: { gear, canopy: C, doors: D } };
+  return { group: jet, spin, edges: creaseLines(jet, 28), tick, busy: st => q.gear % 1 || q.can % 1 || fire.busy(st), parts: { gear, canopy: C, doors: D } };
 }

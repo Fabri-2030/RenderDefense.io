@@ -4,8 +4,8 @@ import { buildJet, P } from './jet.js';
 const V = (...a) => new Vector3(...a), mid = V(0, 21, 0), low = matchMedia('(pointer: coarse)').matches, jet = buildJet(low), aire = ['estudio', 'vuelo'], suelo = ['pista', 'estudio'];
 window.__v = createViewer({
   title: 'M-346', ...jet, floorY: 0, shade: 9, frame: .56, hour: 9, modes: ['pista', 'vuelo', 'estudio'], start: 'tres',
-  toggles: { cabina: ['Cabina abierta', false], tren: ['Tren de aterrizaje', true], piloto: ['Piloto', true] },
-  onMode: (m, st) => { st.tren = m !== 'vuelo'; if (m === 'vuelo') st.cabina = false; },
+  toggles: { cabina: ['Cabina abierta', false], tren: ['Tren de aterrizaje', true], piloto: ['Piloto', true], posq: ['Postquemador', true] },
+  onMode: (m, st) => { st.tren = m !== 'vuelo'; st.posq = m === 'vuelo'; if (m === 'vuelo') st.cabina = false; },
   views: {
     tres: ['Tres cuartos', [.80, .2, -.62], 142, V(4, 20, 0)], perfil: ['Babor', [0, .04, -1], 148, mid], estribor: ['Estribor', [0, .04, 1], 148, mid], frente: ['Frente', [1, .06, 0], 150, V(0, 20, 0)], cola: ['Cola', [-.8, .3, -.6], 148, V(-6, 22, 0)],
     planta: ['Planta', [0, 1, .0012], 236, V(0, 15, 0)], panza: ['Panza', [.35, -.75, -.5], 185, V(0, 18, 0), aire]

@@ -220,10 +220,10 @@ function frame(now) {
   for (const g of fino) g.visible = g.userData.near.distanceToPoint(cam.position) < (low ? 42 : 80); // fine detail is only drawn where it can be seen
   // redraw in full while anything moves; otherwise refine the still and then rest
   const baking = out() && !dive.under && sky3.step(low ? 1 : 2); cam.updateMatrixWorld(); const same = cam.matrixWorld.elements.every((v, i) => Math.abs(v - seenCam.elements[i]) < 1e-9); /* not exact: the controls can wobble in the last decimal for ever */ seenCam.copy(cam.matrixWorld);
-  const alive = !same || fly || baking || dive.on || (st.move && (atSea() || st.mode === 'vuelo' || spin.length)) || cfg.busy?.(); still = alive ? 0 : still + 1;
+  const alive = !same || fly || baking || dive.on || (st.move && (atSea() || st.mode === 'vuelo' || spin.length)) || cfg.busy?.(st); still = alive ? 0 : still + 1;
   if (still > 6 && image.count >= image.max) return; if (alive && !baking) pace(ms); else { beat.length = 0; skip = 4; }
   // shadows only change when the model or the light does, not when the camera turns
-  const turning = cfg.busy?.() || dive.on || (st.move && (atSea() || st.mode === 'vuelo' || spin.length)); if (turning && ++beatS % 3 === 0) dirty = 1; // slow motions: every third frame is enough
+  const turning = cfg.busy?.(st) || dive.on || (st.move && (atSea() || st.mode === 'vuelo' || spin.length)); if (turning && ++beatS % 3 === 0) dirty = 1; // slow motions: every third frame is enough
   if (dirty) { dirty--; R.shadowMap.needsUpdate = true; } sun.shadow.radius = (out() ? 3 : 6) + (still > 6 ? image.count % 32 : 0) / 100;
   image.render(scene, cam, still > 6);
   if (st.tags) tagEl.forEach((el, i) => { tv.copy(tagD[i][3]); tv.y += tagD[i][5] ?? 4; tv.applyMatrix4(ship.matrixWorld).project(cam); const hid = tv.z > 1 || (tagD[i][4] && !tagD[i][4].includes(st.mode)); el.style.display = hid ? 'none' : ''; el.style.transform = `translate(-50%,-100%) translate(${(tv.x * .5 + .5) * innerWidth}px,${(-tv.y * .5 + .5) * innerHeight}px)`; });
