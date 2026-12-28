@@ -217,7 +217,7 @@ function frame(now) {
   if (dive.under) deep.U.uK.value = Math.min(1, 230 / cam.position.distanceTo(ctl.target)); // a far camera (a phone held upright) still gets to see the boat
   cfg.tick?.(dt, st, tm); if (!dive.on && ['mar', 'pista'].includes(st.mode) && cam.position.y < (st.mode === 'mar' ? 0 : cfg.floorY) + .7) cam.position.y = (st.mode === 'mar' ? 0 : cfg.floorY) + .7;
   // redraw in full while anything moves; otherwise refine the still and then rest
-  const baking = out() && !dive.under && sky3.step(low ? 1 : 2); cam.updateMatrixWorld(); const same = cam.matrixWorld.equals(seenCam); seenCam.copy(cam.matrixWorld);
+  const baking = out() && !dive.under && sky3.step(low ? 1 : 2); cam.updateMatrixWorld(); const same = cam.matrixWorld.elements.every((v, i) => Math.abs(v - seenCam.elements[i]) < 1e-9); /* not exact: the controls can wobble in the last decimal for ever */ seenCam.copy(cam.matrixWorld);
   const alive = !same || fly || baking || dive.on || (st.move && (atSea() || st.mode === 'vuelo' || spin.length)) || cfg.busy?.(); still = alive ? 0 : still + 1;
   if (still > 6 && image.count >= image.max) return; if (alive && !baking) pace(ms); else { beat.length = 0; skip = 4; }
   // shadows only change when the model or the light does, not when the camera turns
