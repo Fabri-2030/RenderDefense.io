@@ -9,6 +9,7 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos | Vuelo, pista, estudio |
 | **MQ-9** (`src/mq9`) | Plano de tres vistas acotado en pies y fotos | Vuelo, pista, estudio |
 | **Daegu 821** (`src/daegu`) | Diez imágenes en perspectiva | Mar, estudio |
+| **Columbia** (`src/columbia`) | Once imágenes en perspectiva | Mar, estudio |
 
 ## Usar
 
@@ -54,3 +55,4 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 - **F-16BM:** perfil tomado del plano; el largo de la vista superior se ajustó al del perfil, porque en el plano no coinciden. El interior de la cabina, la tobera, el tren y las inscripciones chicas son aproximados. El armamento sigue el plano y la foto; la matrícula M-1008 es la del plano.
 - **MQ-9:** medidas tomadas de las cotas del plano, incluida la envergadura de 86 pies. El sensor, las antenas, el armamento, la pintura y la matrícula salen de las fotos. El mecanismo del tren y el interior del motor son aproximados.
 - **Daegu 821:** no hay plano. Las medidas salen de reconstruir la cámara de cada imagen, con 122 m de eslora como escala. Los equipos chicos de cubierta y lo que ninguna imagen muestra son aproximados.
+- **Columbia:** no hay plano. Las medidas salen de reconstruir la cámara de nueve imágenes, con unos 171 m de eslora como escala. Los números de calado, el interior de los tubos y el propulsor por dentro son aproximados.

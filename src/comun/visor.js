@@ -5,7 +5,7 @@ import { patched } from './kit.js';
 import { createSky } from './cielo.js';
 import { createImage } from './imagen.js';
 
-/* cfg: { Water (class, only for the sea), group, spin, edges, floorY, frame, modes:[id], views, details, toggles, start, hour, tick, reach (half size covered by shadows), far (furthest camera) }
+/* cfg: { Water (class, only for the sea), group, spin, edges, floorY, frame, modes:[id], views, details, toggles, start, hour, tick, reach (half size covered by shadows), far (furthest camera), wake: [x of the stem, half beam, distance to the stern, length of the entry, length of the stern taper] at the waterline }
    modes: mar | pista | vuelo | estudio. A view is [label, direction, width framed, target, mode it needs?]. */
 export function createViewer(cfg) {
 // The hull is drawn double-sided, so push the shadow lookup towards the light whichever way each face winds.
@@ -50,9 +50,9 @@ function waveNormals(N = 512) {
 let water = null, wu = null;
 if (cfg.modes.includes('mar')) {
 water = new cfg.Water(new T.PlaneGeometry(5600, 5600), { textureWidth: low ? 512 : 1024, textureHeight: low ? 512 : 1024, waterNormals: waveNormals(), waterColor: 0x0b3040, clipBias: .002 });
-water.rotation.x = -Math.PI / 2; water.position.y = 0; const wm = water.material; wu = wm.uniforms; wu.mirrorSampler.value.type = T.HalfFloatType; wu.uHor = skyU.uHor; wu.run = { value: 0 }; wu.go = { value: 1 };
+water.rotation.x = -Math.PI / 2; water.position.y = 0; const wm = water.material; wu = wm.uniforms; wu.mirrorSampler.value.type = T.HalfFloatType; wu.uHor = skyU.uHor; wu.run = { value: 0 }; wu.go = { value: 1 }; const wk = cfg.wake ?? [66, 9.9, 73, 62, 0]; wu.uShip = { value: new T.Vector4(...wk) }; wu.uTap = { value: wk[4] };
 wm.fragmentShader = wm.fragmentShader.replace(/void main\(\) \{[\s\S]*$/, `
-uniform vec3 uHor;uniform float run,go;
+uniform vec3 uHor;uniform float run,go,uTap;uniform vec4 uShip;
 float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
@@ -62,16 +62,16 @@ void main(){
  vec2 s=nt(m/150.+time*vec2(.006,.003))*.55+nt(mat2(.8,.6,-.6,.8)*m/61.-time*vec2(.011,-.006))*.45+nt(mat2(.6,-.8,.8,.6)*m/19.+time*vec2(.02,.017))*.38+nt(m/6.3-time*vec2(.05,.02))*.22*exp(-D/220.);
  s*=.62/(1.+D/900.);
  // wake: bow wave arms and churned stern water
- float ax=66.-w.x,az=abs(w.y),k=0.;
- float hb=9.9*(1.-pow(1.-clamp(ax/62.,0.,1.),1.9))*step(w.x,66.);
+ float ax=uShip.x-w.x,az=abs(w.y),k=0.;
+ float hb=uShip.y*(1.-pow(1.-clamp(ax/uShip.w,0.,1.),1.9))*step(w.x,uShip.x);if(uTap>0.)hb*=sqrt(clamp((w.x+uShip.z)/uTap,.02,1.));
  float t1=.5,t2=clamp(.5+s.x*1.6,0.,1.);if(az<26.+max(ax,0.)*.3&&ax>-6.&&w.x>-520.){t1=fb(m*vec2(.28,.75));t2=fb(m*vec2(1.1,2.1)+4.);} // fine foam only around the ship and its wake
  if(ax>0.){
-  float side=smoothstep(0.,14.,ax)*smoothstep(-74.,-60.,w.x);
+  float side=smoothstep(0.,14.,ax)*smoothstep(-uShip.z-1.,-uShip.z+13.,w.x);
   float edge=az-hb;k+=side*exp(-max(edge,0.)/(.9+ax*.018))*(1.05-ax*.0034)*smoothstep(.18,.62,t2);
   float arm=az-(1.2+ax*.235+1.4*sin(ax*.07)+(t1-.5)*5.);k+=exp(-arm*arm/(1.4+ax*.055))*smoothstep(1.,18.,ax)*exp(-ax/150.)*smoothstep(.2,.8,t1*.55+t2*.5)*1.1;
   s.y+=sign(w.y)*.16*sin((az-ax*.235)*.9)*exp(-abs(arm)/9.)*exp(-ax/220.)*go;
  }
- float bx=-73.-w.x;if(bx>-3.){float ww=8.4+bx*.036,c=smoothstep(ww+2.5,ww-3.,az+(t1-.5)*5.);float fa=exp(-max(bx,0.)/190.);k+=c*fa*(.25+1.2*smoothstep(.36,.7,t2*.55+t1*.5))*(.65+.35*smoothstep(ww*.25,ww,az));s=mix(s,s*.6+(vec2(t1,t2)-.5)*.5,c*fa);}
+ float bx=-uShip.z-w.x;if(bx>-3.){float ww=uShip.y*.8485+bx*.036,c=smoothstep(ww+2.5,ww-3.,az+(t1-.5)*5.);float fa=exp(-max(bx,0.)/190.);k+=c*fa*(.25+1.2*smoothstep(.36,.7,t2*.55+t1*.5))*(.65+.35*smoothstep(ww*.25,ww,az));s=mix(s,s*.6+(vec2(t1,t2)-.5)*.5,c*fa);}
  float cap=smoothstep(.76,.9,(D<1100.?fb(m*.05+time*.03):0.)+(t2-.5)*.4)*.18*exp(-D/500.);
  k=clamp(k*go+cap,0.,1.);
  vec3 N=normalize(vec3(s.x,1.,s.y));
