@@ -36,6 +36,7 @@ mats.white = patched(std(0xe4e6e2, .34), FITTING);
 mats.chain = patched(std(0x26251f, .7, .3), FITTING);
 mats.rail = std(0x8f9598, .55, .1);
 mats.spy = std(0x9aa1a5, .5, .05);
+mats.amber = std(0xd9b21c, .5);
 mats.alert = std(0xa82a1f, .6);
 mats.net = patched(std(0x50565a, .8, 0, { transparent: true, depthWrite: false }), MESH);
 mats.line = std(0x43484b, .8);
@@ -118,14 +119,7 @@ export function buildShip() {
   sideLine(k, 598, 431, 701, 431); sideLine(k, 701, 445, 715, 445); sideLine(k, 715, 416, 715, 445); sideLine(k, 723, 442, 826, 442); sideLine(k, 826, 400, 826, 442); sideLine(k, 906, 445, 938, 445); sideLine(k, 938, 427, 938, 445);
   // ---- aft launcher pedestal
   k.sym('grey', [[453, 37], [519, 37]], 346, [[456, 32], [515, 32]], 327);
-  k.fr('light', [466, 508, 21, 327], [469, 505, 19, 323]); for (const [x, z] of [[468, 20], [506, 20], [468, -20], [506, -20]]) k.cyl('grey', P(x, 327, z), P(x, 321.5, z), 3.5);
-  k.cyl('grey', P(487, 324, 0), P(487, 312, 0), 12); k.cyl('light', P(487, 312, 0), P(487, 309, 0), 14);
-  for (const s of [1, -1]) k.loft('light', [P(477, 311, s * 13), P(496, 311, s * 13), P(496, 311, s * 17), P(477, 311, s * 17)], [P(481, 286, s * 13), P(492, 286, s * 13), P(492, 286, s * 16), P(481, 286, s * 16)]);
-  { const pr = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + .196, c = Math.cos(a), q = Math.sin(a); pr.push([Math.sign(c) * Math.abs(c) ** .6 * 12.2, Math.sign(q) * Math.abs(q) ** .6 * 11.3]); }
-    k.loft('grey', pr.map(([z, y]) => P(462.5, 289 + y, z)), pr.map(([z, y]) => P(510.5, 289 + y, z)));
-    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (const x of [510.8]) k.cyl('dark', P(x - .2, 281.5 + a * 7.3, -7.5 + b * 7.5), P(x + .2, 281.5 + a * 7.3, -7.5 + b * 7.5), 2.7, 2.7, 14); }
-  { const F = fr(487, 324); N.bolts(fino, F, [0, 0, 0], 1.32, 20, .035, .05); N.turn(q1, 'light', F, 0, 0, [[1.5, -.02], [1.5, .1], [1.25, .14]], 40); for (const s of [1, -1]) { N.cy(q1, 'light', F, [-.05, 3.4, s * 1.6], [-.05, 3.4, s * 1.85], .42, .38, 26); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; N.dot(fino, 'panel', F(-.05 + Math.cos(a) * .32, 3.4 + Math.sin(a) * .32, s * 1.84), .03, 6); } N.pipe(fino, 'dark', F, [[-.8, .2, s * 1.1], [-1, 1.4, s * 1.45], [-.6, 2.6, s * 1.4]], .045, 7); }
-    const G = fr(510.5, 289); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const u = .75 - a * .73, z = -.75 + b * .75; N.cy(q1, 'light', G, [0, u, z], [.09, u, z], .33, .31, 20); N.cy(q1, 'black', G, [.09, u, z], [.1, u, z], .25, .25, 18); } N.bx(q1, 'light', G, -3, -1.2, 1.1, 1.5, -.35, .35, .05); N.cy(fino, 'glass', G, [-1.2, 1.3, 0], [-1.18, 1.3, 0], .13, .13, 16); }
+  N.ram(q1, fino, fr(486, 327, 0, 0, 1.4), .06);
   decoy(k, 587, 346, 62, 1); decoy(k, 587, 346, -58, -1);
   k.cyl('light', P(616, 346, -66), P(613, 191, -70), 1, .3, 8); k.ball('light', P(613, 191, -70), .8);
   // ---- aft deckhouse + small mast

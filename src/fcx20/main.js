@@ -11,7 +11,7 @@ window.__v = createViewer({
   },
   // label, direction, width, target, modes where it is visible, height of the tag
   details: {
-    heli: ['Helicóptero', [-.35, .42, .85], 34, P(178, 415), null, 6], hangar: ['Hangar', [-.9, .3, .45], 40, P(445, 395), null, 4], chimenea: ['Chimenea', [-.55, .55, .75], 34, P(765, 290), null, 7], mastil: ['Mástil integrado', [.5, .12, .85], 46, P(998, 215), null, 12],
+    heli: ['Helicóptero', [-.35, .42, .85], 34, P(178, 415), null, 6], hangar: ['Hangar', [-.9, .3, .45], 40, P(445, 395), null, 4], ram: ['Lanzador RAM', [.7, .2, .68], 13, P(486, 303), null, 4], chimenea: ['Chimenea', [-.55, .55, .75], 34, P(765, 290), null, 7], mastil: ['Mástil integrado', [.5, .12, .85], 46, P(998, 215), null, 12],
     puente: ['Puente de mando', [.8, .22, .75], 34, P(1115, 325, 20), null, 5], canon: ['Cañón de proa', [.62, .3, .8], 24, P(1315, 385), null, 4], ancla: ['Ancla', [.45, .02, .9], 20, P(1363, 470, 50), null, 2], helices: ['Hélices y timones', [-.7, -.12, .75], 30, P(160, 562), bajo, 2]
   }
 });
