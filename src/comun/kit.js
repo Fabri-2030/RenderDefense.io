@@ -78,7 +78,7 @@ return class Kit {
   done(parent) {
     for (const m in this.b) {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.b[m].p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.b[m].n, 3));
-      const me = new T.Mesh(g, mats[m]); me.castShadow = m !== 'net'; me.receiveShadow = true; me.userData.m = m; this.g.add(me);
+      const me = new T.Mesh(g, mats[m]); me.castShadow = m !== 'net' && m !== 'rail'; /* rail: tubes thinner than a shadow texel, their shadow would break into dots */ me.receiveShadow = true; me.userData.m = m; this.g.add(me);
     } parent.add(this.g); return this.g;
   }
 };

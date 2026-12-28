@@ -3,7 +3,7 @@
 import { build } from 'esbuild';
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'fs';
-import { MODELS } from './src/comun/modelos.js';
+import { MODELS, GROUPS } from './src/comun/modelos.js';
 const ids = Object.keys(MODELS), read = f => readFileSync(f, 'utf8');
 const common = { bundle: true, minify: true, target: 'es2022', legalComments: 'none' };
 const ICON = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#000"/><path d="M16 5l10 5.5v11L16 27 6 21.500v-11zM6 10.500l10 5.500 10-5.500M16 16v11" fill="none" stroke="#fafafa" stroke-width="2" stroke-linejoin="round"/></svg>')}">`;
@@ -28,7 +28,10 @@ if (process.argv.includes('--offline')) {
   const fontUrl = Object.fromEntries(FONTS.map(({ f, data }) => { const n = `/assets/${f}-${createHash('sha256').update(data).digest('hex').slice(0, 8)}.woff2`; writeFileSync('dist' + n, data); return [f, n]; }));
   const type = Object.values(fontUrl).map(u => `<link rel="preload" as="font" type="font/woff2" href="${u}" crossorigin>`).join('') + fonts(f => fontUrl[f.f]);
   for (const id of ids) save(`dist/${id}.html`, page(id, type + files[id].slice(1).map(f => `<link rel="modulepreload" href="${f}">`).join(''), '<a id="menu" href="/">Volver al menú</a>', `<script type="module" src="${files[id][0]}"></script>`));
-  const cards = ids.map((id, i) => { const m = MODELS[id]; return `<a href="/${id}" data-id="${id}"><picture><source media="(max-width:760px)" srcset="${img(id + '-movil')}"><img src="${img(id)}" alt="" width="1920" height="620"${i ? '' : ' fetchpriority="high"'}></picture><div class="t"><h2>${m.title}</h2><p>${m.kind}. ${m.scenes}.</p><span class="go">Ver en 3D</span></div></a>`; }).join('\n');
-  save('dist/index.html', read('src/menu.html').replace('<!--HEAD-->', ICON + type).replace('<!--CARDS-->', cards).replace('/*FILES*/{}', JSON.stringify(files)));
+  const card = id => { const m = MODELS[id]; return `<a href="/${id}" data-id="${id}"><picture><source media="(max-width:760px)" srcset="${img(id + '-movil')}"><img src="${img(id)}" alt="" width="1920" height="620"${id === ids[0] ? ' fetchpriority="high"' : ' loading="lazy"'}></picture><div class="t"><h3>${m.title}</h3><p>${m.kind}. ${m.scenes}.</p><span class="go">Ver en 3D</span></div></a>`; };
+  const of = g => ids.filter(id => MODELS[id].group === g), names = Object.entries(GROUPS), num = n => `<span class="n">${n}</span>`;
+  const cards = names.map(([g, name]) => `<section id="s-${g}" aria-labelledby="t-${g}"><h2 class="g" id="t-${g}">${name}</h2>${of(g).map(card).join('\n')}</section>`).join('\n');
+  const tabs = [['', 'Todos', ids.length], ...names.map(([g, name]) => [g, name, of(g).length])].map(([g, name, n]) => `<button data-g="${g}" aria-pressed="${!g}">${name}${num(n)}</button>`).join('');
+  save('dist/index.html', read('src/menu.html').replace('<!--HEAD-->', ICON + type).replace('<!--CARDS-->', cards).replace('<!--TABS-->', tabs).replace('/*FILES*/{}', JSON.stringify(files)));
   save('dist/404.html', `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Página no encontrada</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;text-align:center;background:#000;color:#fafafa;font:500 18px system-ui"><div>Esta página no existe.</div><a href="/" style="color:inherit">Ver los modelos 3D</a>`);
 }

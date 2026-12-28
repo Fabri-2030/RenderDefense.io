@@ -7,25 +7,32 @@
 :root{color-scheme:dark;--ink:#fafafa;--dim:#a1a1a1;--l:#2b2b2b;--mono:"Geist Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:#000;color:var(--ink);font:400 16px/1.45 Geist,system-ui,sans-serif}
-header{display:flex;flex-wrap:wrap;gap:2px 24px;align-items:baseline;padding:18px 32px;border-bottom:1px solid var(--l)}
+header{position:sticky;top:0;z-index:2;display:flex;gap:24px;align-items:center;min-height:64px;padding:0 32px;background:#000;border-bottom:1px solid var(--l)}nav{display:flex;margin-left:auto;border:1px solid var(--l)}
+button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:0;background:none;color:var(--dim);font:400 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:color .15s,background-color .15s}button+button{border-left:1px solid var(--l)}button:hover{color:var(--ink)}button[aria-pressed=true]{background:#fff;color:#000}button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 h1{margin:0;font-size:22px;font-weight:400;letter-spacing:-.01em}header p{margin:0;color:var(--dim)}
-main{flex:1;display:grid;grid-auto-rows:minmax(300px,1fr);gap:1px;background:var(--l)}
+main{flex:1}section{display:grid;grid-template-rows:auto;grid-auto-rows:340px;gap:1px;background:var(--l);border-bottom:1px solid var(--l)}section[hidden]{display:none}.g{margin:0;padding:26px 32px 14px;background:#000;font-size:30px;font-weight:400;line-height:1.1;letter-spacing:-.02em}
 a{position:relative;display:flex;align-items:flex-end;overflow:hidden;color:inherit;text-decoration:none;background:#000}
 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
 a::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000000e6,#000000a6 26%,#0000 56%)}
 .t{position:relative;z-index:1;padding:28px 32px;max-width:400px}
-h2{margin:0;font-size:clamp(44px,6vw,80px);line-height:1;font-weight:400;letter-spacing:-.03em}
+h3{margin:0;font-size:clamp(44px,6vw,80px);line-height:1;font-weight:400;letter-spacing:-.03em}
 .t p{margin:8px 0 0}.go{display:inline-block;margin-top:18px;padding:14px 16px;border:1px solid #6b6b6b;background:#000;font:400 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;transition:color .15s,background-color .15s,border-color .15s}a:hover .go,a:focus-visible .go{background:#fff;border-color:#fff;color:#000}
 a:hover img,a:focus-visible img{transform:scale(1.025)}
 a:focus-visible{outline:3px solid #fff;outline-offset:-6px}
-@media(max-width:760px){header{padding:14px 16px}main{grid-auto-rows:minmax(330px,1fr)}.t{padding:16px;max-width:none}h2{font-size:44px}.t p{margin-top:4px}.go{margin-top:12px}a::after{background:linear-gradient(0deg,#000000f2,#000000b3 38%,#0000 66%)}}
+@media(max-width:760px){header{flex-wrap:wrap;gap:12px;padding:14px 16px 12px}header p{display:none}nav{width:100%;margin:0}button{flex:1;justify-content:center;min-height:44px;padding:0 6px}section{grid-auto-rows:330px}.g{padding:22px 16px 12px;font-size:26px}.t{padding:16px;max-width:none}h3{font-size:44px}.t p{margin-top:4px}.go{margin-top:12px}a::after{background:linear-gradient(0deg,#000000f2,#000000b3 38%,#0000 66%)}}
 @media(prefers-reduced-motion:reduce){img{transition:none}a:hover img,a:focus-visible img{transform:none}}
 </style></head><body>
-<header><h1>RenderDefense</h1><p>Elegí un modelo para verlo en 3D y girarlo 360°.</p></header>
+<header><h1>RenderDefense</h1><p>Elegí un modelo para verlo en 3D y girarlo 360°.</p><nav aria-label="Tipo de modelo"><!--TABS--></nav></header>
 <main>
 <!--CARDS-->
 </main>
 <script>
+// Ships, aircraft or everything. The choice stays in the address and is remembered when coming back from a model.
+const tabs = [...document.querySelectorAll('[data-g]')], sections = [...document.querySelectorAll('section')], has = g => tabs.some(b => b.dataset.g === g);
+const show = g => { for (const b of tabs) b.setAttribute('aria-pressed', b.dataset.g === g); for (const s of sections) s.hidden = !!g && s.id !== 's-' + g; try { sessionStorage.tipo = g; } catch {} };
+for (const b of tabs) b.addEventListener('click', () => { const g = b.dataset.g; show(g); history.replaceState(null, '', g ? '#' + g : location.pathname); scrollTo(0, 0); });
+const fromHash = () => { const h = location.hash.slice(1); if (h && has(h)) show(h); }; addEventListener('hashchange', fromHash);
+{ let g = ''; try { g = sessionStorage.tipo || ''; } catch {} show(has(g) ? g : ''); fromHash(); }
 // Fetch a model's code as soon as someone shows interest in it, so it opens at once.
 const files = /*FILES*/{};
 const get = id => { for (const href of files[id] || []) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.append(l); } delete files[id]; };
