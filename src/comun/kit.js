@@ -20,7 +20,8 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i
 export function patched(mat, body, uniforms = {}, decl = '') {
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;varying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vN=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + decl).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + body);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + decl).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (body.includes('bmp') ? 'float bmp=0.;\n' : '') + body);
+    if (body.includes('bmp')) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvec3 bumped(vec3 p,vec3 n,float h,float fd){vec3 sx=dFdx(p),sy=dFdy(p);vec3 a=cross(sy,n),b=cross(n,sx);float det=dot(sx,a)*fd;float lx=length(sx)*.5,ly=length(sy)*.5;vec3 g=sign(det)*(clamp(dFdx(h),-lx,lx)*a+clamp(dFdy(h),-ly,ly)*b);return normalize(abs(det)*n-g);}').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumped(-vViewPosition,normal,bmp,faceDirection);'); // bmp: surface relief in scene units
   };
   mat.customProgramCacheKey = () => body;
   return mat;

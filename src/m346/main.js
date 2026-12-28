@@ -3,7 +3,7 @@ import { createViewer } from '../comun/visor.js';
 import { buildJet, P } from './jet.js';
 const V = (...a) => new Vector3(...a), mid = V(0, 21, 0), low = matchMedia('(pointer: coarse)').matches, jet = buildJet(low), aire = ['estudio', 'vuelo'], suelo = ['pista', 'estudio'];
 window.__v = createViewer({
-  title: 'M-346', ...jet, floorY: 0, frame: .56, hour: 9, modes: ['pista', 'vuelo', 'estudio'], start: 'tres',
+  title: 'M-346', ...jet, floorY: 0, shade: 9, frame: .56, hour: 9, modes: ['pista', 'vuelo', 'estudio'], start: 'tres',
   toggles: { cabina: ['Cabina abierta', false], tren: ['Tren de aterrizaje', true] },
   onMode: (m, st) => { st.tren = m !== 'vuelo'; if (m === 'vuelo') st.cabina = false; },
   views: {

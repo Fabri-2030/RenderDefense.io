@@ -2,6 +2,7 @@
 // x = distance aft of the nose, y = height above the ground, z = half-breadth (+ = starboard).
 import * as T from 'three';
 import { lerp, clamp, curve, interp, smooth, patched, std, makeKit, creaseLines } from '../comun/kit.js';
+import { skinMaterial } from '../comun/avion.js';
 import { paint } from './pintura.js';
 
 export const S = 10;
@@ -39,15 +40,7 @@ const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i 
 const af = u => 5 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1036 * u ** 4);
 
 export function buildJet(low = false) {
-  const tex = paint(low), mats = {}, U = { tL: { value: tex.port }, tR: { value: tex.starboard }, tT: { value: tex.top }, tB: { value: tex.under } };
-  const SKIN = `
- vec3 vn3=normalize(vN);vec2 a=vec2(5.6-vP.x*.1,vP.y*.1);float zz=vP.z*.1;vec4 d;
- if(abs(zz)>1.36&&abs(vn3.y)<.6)d=vec4(0.);else if(abs(vn3.y)>.72||abs(zz)>1.36)d=vn3.y>0.?texture2D(tT,vec2(a.x/11.7,1.-(zz+5.1)/10.2)):texture2D(tB,vec2(a.x/11.7,1.-(zz+5.1)/10.2));
- else d=zz<0.?texture2D(tL,vec2(a.x/11.7,a.y/5.2)):texture2D(tR,vec2(1.-a.x/11.7,a.y/5.2));
- float px=length(fwidth(vP));float g=vn(vP.xy*.9+vP.z)*.5+vn(vP.xz*vec2(.25,1.3))*.3+vn(vP.xy*vec2(4.,14.))*.2*(1.-smoothstep(.02,.1,px));
- float soot=smoothstep(8.9,9.8,a.x)*smoothstep(1.95,1.4,a.y);
- diffuseColor.rgb*=.95+.08*g;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.105,.1),soot*.45);diffuseColor.rgb=diffuseColor.rgb*(1.-d.a)+d.rgb;roughnessFactor=clamp(roughnessFactor+(g-.5)*.14,.05,1.);`;
-  mats.skin = patched(std(0x8f9698, .43, .12), SKIN, U, 'uniform sampler2D tL,tR,tT,tB;');
+  const mats = {}; mats.skin = skinMaterial(paint(low), 0x8f9698, { x0: 5.6, lead: 0, len: 11.7, high: 5.2, half: 5.1, wing: 1.36, soot: 8.9 });
   mats.plain = std(0x8f9698, .45, .12); mats.white = patched(std(0xcfd3d3, .7), 'float dp=5.6-vP.x*.1;diffuseColor.rgb*=1.-.95*smoothstep(4.75,6.1,dp+(vP.y*.1-1.5)*.5);'); mats.dark = std(0x17191b, .75); mats.black = std(0x050607, .9); mats.tyre = std(0x141517, .88);
   mats.steel = std(0xb9bec1, .32, .7); mats.leg = std(0xc9cdcf, .42, .25); mats.burnt = std(0x4a443f, .38, .85); mats.seat = std(0x2c3029, .92); mats.pad = std(0x3f4438, .95); mats.red = std(0xb01d1d, .4); mats.helmet = std(0xd9dcdb, .25); mats.suit = std(0x47523c, .95); mats.visor = std(0x0a0c0e, .05, .6);
   mats.screen = std(0x061a14, .2, 0, { emissive: 0x2fae7c, emissiveIntensity: .35 }); mats.hud = std(0x9fe0c0, .05, 0, { transparent: true, opacity: .16, depthWrite: false });
@@ -157,5 +150,5 @@ export function buildJet(low = false) {
     C.quaternion.setFromAxisAngle(axis, smooth(0, 1, q.can) * 1.15);
     const f = st.mode === 'vuelo'; M.visible = f; if (f && st.move) { jet.rotation.set(Math.sin(tm * .33) * .16, 0, Math.sin(tm * .41 + 1) * .035 + .03); jet.position.y = 6 + Math.sin(tm * .5) * 1.2; }
   }
-  return { group: jet, spin, edges: creaseLines(jet, 28), tick, parts: { gear, canopy: C, doors: D } };
+  return { group: jet, spin, edges: creaseLines(jet, 28), tick, busy: () => q.gear % 1 || q.can % 1, parts: { gear, canopy: C, doors: D } };
 }

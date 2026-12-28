@@ -6,10 +6,11 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | --- | --- | --- |
 | **FCX20** (`src/fcx20`) | Vista lateral y vista en perspectiva | Mar, estudio |
 | **M-346** (`src/m346`) | Plano de tres vistas con escala en metros | Pista, vuelo, estudio |
+| **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos | Vuelo, pista, estudio |
 
 ## Usar
 
-El sitio abre en un menú para elegir el modelo. Para verlos sin internet, abrí `offline/fcx20.html` o `offline/m346.html` con doble clic: cada uno es un solo archivo.
+El sitio abre en un menú para elegir el modelo. Para verlos sin internet, abrí cualquiera de los archivos de `offline/` con doble clic: cada uno es un solo archivo.
 
 - Arrastrar: girar. Rueda o pellizco: acercar. Clic derecho: desplazar.
 - Flechas: girar. Números: cambiar de vista.
@@ -23,7 +24,10 @@ npm run offline   # archivos sueltos en offline/
 ```
 
 - `src/comun/kit.js`: herramientas de geometría y materiales.
-- `src/comun/visor.js`: escena, luces, cielo, mar, pista, cámaras y controles.
+- `src/comun/visor.js`: escena, luces, mar, pista, cámaras y controles.
+- `src/comun/cielo.js`: cielo y nubes con volumen. Se calculan una vez por cada hora del día y después solo se consultan.
+- `src/comun/imagen.js`: etapas de la imagen (sombra de contacto, resplandor, contraste y nitidez).
+- `src/comun/avion.js`: piezas y pintura comunes a los aviones.
 - `src/comun/plantilla.html`: página y estilos del visor.
 - `src/comun/modelos.js`: lista de modelos y textos del menú.
 - `src/menu.html`: menú principal.
@@ -36,9 +40,11 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 
 - three.js va en un archivo común a todos los modelos, así que se descarga una sola vez.
 - Los archivos de `/assets` llevan un código en el nombre que cambia con su contenido: el navegador los guarda un año. Las páginas se revisan en cada visita, así que una versión nueva se ve enseguida. Se configura en `vercel.json`.
-- En celulares y equipos con poca memoria se usan sombras y reflejos más livianos. Si el equipo no llega, el visor baja la resolución solo.
+- En celulares y equipos con poca memoria se usan sombras y reflejos más livianos.
+- Mientras hay movimiento, la resolución se ajusta sola para mantener la fluidez y vuelve a subir cuando el equipo puede. Con la imagen quieta se suman 40 cuadros a resolución completa y después el visor deja de dibujar.
 
 ## Qué es estimado
 
 - **FCX20:** proporciones según los planos, sin escala real. El frente del puente, el fondo del casco y los accesorios de proa son aproximados.
 - **M-346:** medidas exteriores tomadas del plano. El interior de la cabina, los conductos, las toberas y el mecanismo del tren son aproximados.
+- **F-16BM:** perfil tomado del plano; el largo de la vista superior se ajustó al del perfil, porque en el plano no coinciden. El interior de la cabina, la tobera, el tren y las inscripciones chicas son aproximados. El armamento sigue el plano y la foto; la matrícula M-1008 es la del plano.

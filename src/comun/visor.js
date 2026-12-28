@@ -2,6 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { patched } from './kit.js';
+import { createSky } from './cielo.js';
+import { createImage } from './imagen.js';
 
 /* cfg: { Water (class, only for the sea), group, spin, edges, floorY, frame, modes:[id], views, details, toggles, start, hour, tick }
    modes: mar | pista | vuelo | estudio. A view is [label, direction, width framed, target, mode it needs?]. */
@@ -11,34 +13,29 @@ T.ShaderChunk.shadowmap_vertex = T.ShaderChunk.shadowmap_vertex.replace('shadowW
 const $ = i => document.getElementById(i), cv = $('c'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const low = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4; // phones and small machines get lighter buffers
 const fail = m => { let l = $('load'); if (!l) { l = document.createElement('div'); l.id = 'load'; document.body.append(l); } l.textContent = m; };
-let R; try { R = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }); } catch (e) { fail('Este navegador no tiene WebGL activo, que es lo que dibuja el 3D. Probá con Chrome o Safari actualizados.'); throw e; }
-let ratio = Math.min(devicePixelRatio, low ? 1.75 : 2), awake = 0; const wake = (n = 200) => { awake = Math.max(awake, n); }; R.setPixelRatio(ratio);
+let R; try { R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); } catch (e) { fail('Este navegador no tiene WebGL activo, que es lo que dibuja el 3D. Probá con Chrome o Safari actualizados.'); throw e; }
+// Soft shadow edges: a small rotated disc of samples. The fraction of the radius carries the frame number, so a still averages it out.
+T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace(/(#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \))[\s\S]*?(#elif defined\( SHADOWMAP_TYPE_VSM \))/, `$1
+ float rr = floor(shadowRadius), sd = floor(fract(shadowRadius) * 100. + .5), an = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + sd * 5.588238, vec2(.06711056, .00583715)))); vec2 ts = rr / shadowMapSize; shadow = 0.;
+ for (int i = 0; i < 4; i++) { float t = float(i) * 1.5707963 + an * .25; shadow += texture2DCompare(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * ts * 1.15, shadowCoord.z); }
+ if (shadow > .5 && shadow < 3.5) { // only the edge needs the full set
+  shadow = 0.; for (int i = 0; i < 12; i++) { float fi = float(i), r = sqrt((fi + .5) / 12.), t = fi * 2.3999632 + an; shadow += texture2DCompare(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * ts, shadowCoord.z); } shadow /= 12.; } else shadow = step(2., shadow);
+$2`);
+let dirty = 2; const wake = (light = true) => { still = 0; if (light) dirty = 2; }; // light: something that casts a shadow may have changed
+ let still = 0;
 cv.addEventListener('webglcontextlost', () => fail('El navegador pausó la placa de video. Recuperando el modelo…')); cv.addEventListener('webglcontextrestored', () => location.reload());
- R.toneMapping = T.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = true;
+ R.toneMapping = T.NoToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, 1, 6000), ctl = new OrbitControls(cam, cv);
-Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 14, maxDistance: 620, zoomSpeed: .8, autoRotateSpeed: .9, zoomToCursor: true });
+Object.assign(ctl, { enableDamping: true, dampingFactor: .06, minDistance: 14, maxDistance: 620, zoomSpeed: .8, autoRotateSpeed: .9 });
 
 const { group: ship, spin = [], edges = [] } = cfg; scene.add(ship);
-const sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -86, right: 86, top: 60, bottom: -60, near: 10, far: 420 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
-const fill = new T.DirectionalLight(0xe6edf5, 0); scene.add(fill);
+const sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -86, right: 86, top: 60, bottom: -60, near: 10, far: 420 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(sun, sun.target);
+const fill = new T.DirectionalLight(0xe6edf5, 0); scene.add(fill); const bounce = new T.HemisphereLight(0x000000, 0xc9c5bd, 0); scene.add(bounce); // light coming back up from the ground, the sea or the clouds
 
 // ---- sky
-const SKYF = `
-uniform vec3 uSun,uZen,uHor,uSunC;uniform float uCl,uFly,uRun;uniform vec3 uLow;varying vec3 vD;
-float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
-void main(){vec3 d=normalize(vD);float y=max(d.y,0.),c=max(dot(d,uSun),0.);
- vec3 k=mix(uHor,uZen,pow(smoothstep(0.,.75,y),.55));k+=uSunC*(pow(c,6.)*.10+pow(c,60.)*.22+pow(c,1500.)*6.);
- vec2 q=d.xz/(d.y+.16)*1.5;float f=fb(q+vec2(3.1,8.)),g=fb(q+uSun.xz*.22+vec2(3.1,8.));float m=smoothstep(.5,.78,f)*smoothstep(.015,.16,d.y)*.85;
- vec3 cl=mix(uHor*.72,vec3(1.)*(.55+uSunC*.42),clamp(.55+(f-g)*3.2,0.,1.));k=mix(k,cl,m*uCl);
- if(d.y<0.){if(uFly>.5){float y2=-d.y;vec2 p=d.xz/(y2+.02);p.x+=uRun;float a=fb(p*.55),b=fb(p*.55+uSun.xz*.16),z=fb(p*2.3);float den=smoothstep(.36,.6,a+(z-.5)*.16);vec3 g=mix(uZen*.32+vec3(0.,.015,.03),uHor*.8,exp(-y2*5.));vec3 w=mix(uHor*.62,vec3(.62)+uSunC*.5,clamp(.5+(a-b)*4.+(z-.5)*.5,0.,1.));k=mix(uHor,mix(g,w,den*.94),smoothstep(0.,.13,y2));}else k=mix(uHor,uLow,smoothstep(0.,-.25,d.y));}gl_FragColor=vec4(k,1.);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
-}`;
-const skyU = { uSun: { value: new T.Vector3(0, 1, 0) }, uZen: { value: new T.Color() }, uHor: { value: new T.Color() }, uSunC: { value: new T.Color() }, uCl: { value: 1 }, uFly: { value: 0 }, uRun: { value: 0 }, uLow: { value: new T.Color(0x3c4a55) } };
-const sky = new T.Mesh(new T.SphereGeometry(3000, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: skyU, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SKYF })); scene.add(sky);
-const pm = new T.PMREMGenerator(R), skyScene = new T.Scene(); skyScene.add(new T.Mesh(new T.SphereGeometry(50, 32, 16), sky.material));
+const sky3 = createSky(R, low), skyU = sky3.U, sky = sky3.mesh; scene.add(sky);
+const pm = new T.PMREMGenerator(R), skyScene = new T.Scene(); skyScene.add(sky3.env);
+const image = createImage(R, low, cfg.shade ?? 8);
 let seaEnv = null, room = null; const roomEnv = () => room ||= pm.fromScene(new RoomEnvironment(), .03).texture; // built the first time the studio opens
 
 // ---- sea: tileable wave normals generated in code
@@ -48,7 +45,7 @@ function waveNormals(N = 512) {
   const h = new Float32Array(N * N), sn = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i / 4096 * Math.PI * 2));
   for (const [kx, ky, p, a] of W) { const o = p / 6.283 * 4096; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const s = sn[((kx * x + ky * y) * (4096 / N) + o | 0) & 4095]; h[y * N + x] += a * (1 - Math.abs(s)) * 1.5; } }
   const d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const g = (a, b) => h[((b + N) % N) * N + (a + N) % N], dx = (g(x - 1, y) - g(x + 1, y)) * 3.2, dy = (g(x, y - 1) - g(x, y + 1)) * 3.2, l = 1 / Math.hypot(dx, dy, 1), i = (y * N + x) * 4; d[i] = (dx * l * .5 + .5) * 255; d[i + 1] = (dy * l * .5 + .5) * 255; d[i + 2] = (l * .5 + .5) * 255; d[i + 3] = 255; }
-  const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 let water = null, wu = null;
 if (cfg.modes.includes('mar')) {
@@ -58,7 +55,7 @@ wm.fragmentShader = wm.fragmentShader.replace(/void main\(\) \{[\s\S]*$/, `
 uniform vec3 uHor;uniform float run,go;
 float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
-float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
 vec2 nt(vec2 u){return texture2D(normalSampler,u).xy*2.-1.;}
 void main(){
  vec2 w=worldPosition.xz,m=w+vec2(run,0.);vec3 toE=eye-worldPosition.xyz;float D=length(toE);vec3 V=toE/D;
@@ -67,7 +64,7 @@ void main(){
  // wake: bow wave arms and churned stern water
  float ax=66.-w.x,az=abs(w.y),k=0.;
  float hb=9.9*(1.-pow(1.-clamp(ax/62.,0.,1.),1.9))*step(w.x,66.);
- float t1=fb(m*vec2(.28,.75)),t2=fb(m*vec2(1.1,2.1)+4.);
+ float t1=.5,t2=clamp(.5+s.x*1.6,0.,1.);if(az<26.+max(ax,0.)*.3&&ax>-6.&&w.x>-520.){t1=fb(m*vec2(.28,.75));t2=fb(m*vec2(1.1,2.1)+4.);} // fine foam only around the ship and its wake
  if(ax>0.){
   float side=smoothstep(0.,14.,ax)*smoothstep(-74.,-60.,w.x);
   float edge=az-hb;k+=side*exp(-max(edge,0.)/(.9+ax*.018))*(1.05-ax*.0034)*smoothstep(.18,.62,t2);
@@ -75,7 +72,7 @@ void main(){
   s.y+=sign(w.y)*.16*sin((az-ax*.235)*.9)*exp(-abs(arm)/9.)*exp(-ax/220.)*go;
  }
  float bx=-73.-w.x;if(bx>-3.){float ww=8.4+bx*.036,c=smoothstep(ww+2.5,ww-3.,az+(t1-.5)*5.);float fa=exp(-max(bx,0.)/190.);k+=c*fa*(.25+1.2*smoothstep(.36,.7,t2*.55+t1*.5))*(.65+.35*smoothstep(ww*.25,ww,az));s=mix(s,s*.6+(vec2(t1,t2)-.5)*.5,c*fa);}
- float cap=smoothstep(.76,.9,fb(m*.05+time*.03)+(t2-.5)*.4)*.18*exp(-D/500.);
+ float cap=smoothstep(.76,.9,(D<1100.?fb(m*.05+time*.03):0.)+(t2-.5)*.4)*.18*exp(-D/500.);
  k=clamp(k*go+cap,0.,1.);
  vec3 N=normalize(vec3(s.x,1.,s.y));
  vec3 g=reflect(-V,N);vec2 off=s*(.045+1.6/D);
@@ -124,11 +121,11 @@ function light() {
   const a = (st.hour - 6) / 12 * Math.PI, el = Math.max(.045, Math.sin(a) * 1.05), az = (330 - (st.hour - 6.5) * 27) * Math.PI / 180; // morning light on the port bow, afternoon on starboard
   const d = new T.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize();
   const day = T.MathUtils.smoothstep(el, .06, .62);
-  skyU.uSun.value.copy(d); skyU.uZen.value.copy(mix3(day, C(0x2a4a78), C(0x1d5596))); skyU.uHor.value.copy(mix3(day, C(0xc99c86), C(0xa9c9dc))); skyU.uSunC.value.copy(mix3(day, C(0xffa066), C(0xfff0d8)));
+  skyU.uSun.value.copy(d); skyU.uZen.value.copy(mix3(day, C(0x2f4c78), C(0x2a62a3))); skyU.uHor.value.copy(mix3(day, C(0xc99c86), C(0xa9c9dc))); skyU.uSunC.value.copy(mix3(day, C(0xff9c60), C(0xffeed6)));
   sun.color.copy(mix3(day, C(0xffc79a), C(0xfff3e2))); if (wu) { wu.sunColor.value.copy(sun.color); wu.sunDirection.value.copy(d); }
-  if (out()) { sun.position.copy(d).multiplyScalar(200); sun.intensity = 1.7 + 1.9 * day; fill.intensity = 0; R.toneMappingExposure = 1.06; scene.environmentIntensity = .62;
-    clearTimeout(envT); const go = () => { const t = pm.fromScene(skyScene, 0, 1, 100); seaEnv?.dispose(); seaEnv = t; if (out()) scene.environment = t.texture; }; seaEnv ? envT = setTimeout(go, 60) : go(); }
-  else { const az2 = (st.hour - 6) / 12 * Math.PI * 2 + .55; sun.position.set(Math.cos(az2) * 130, 150, Math.sin(az2) * -130); sun.color.set(0xfff6ea); sun.intensity = 2; fill.position.set(-Math.cos(az2) * 100, -70, Math.sin(az2) * 100); fill.intensity = .6; scene.environment = roomEnv(); scene.environmentIntensity = .42; R.toneMappingExposure = 1.05; }
+  if (out()) { sun.position.copy(d).multiplyScalar(200); sun.intensity = 2.2 + 1.9 * day; fill.intensity = 0; R.toneMappingExposure = 1.02; scene.environmentIntensity = .8; bounce.intensity = { pista: 1.3, vuelo: 1.9, mar: .7 }[st.mode] * (.15 + .85 * day);
+    clearTimeout(envT); const go = () => { sky3.bake(); const t = pm.fromScene(skyScene, 0, 1, 100); seaEnv?.dispose(); seaEnv = t; if (out()) scene.environment = t.texture; wake(); }; seaEnv ? envT = setTimeout(go, 60) : go(); }
+  else { const az2 = (st.hour - 6) / 12 * Math.PI * 2 + .55; sun.position.set(Math.cos(az2) * 130, 150, Math.sin(az2) * -130); sun.color.set(0xfff6ea); sun.intensity = 2; fill.position.set(-Math.cos(az2) * 100, -70, Math.sin(az2) * 100); fill.intensity = .6; bounce.intensity = 0; scene.environment = roomEnv(); scene.environmentIntensity = .42; R.toneMappingExposure = 1.08; }
   const h = Math.floor(st.hour); $('hv').textContent = out() ? `${h}:${String(Math.round((st.hour - h) * 60)).padStart(2, '0')}` : `${Math.round((st.hour - 6) / 12 * 360)}°`; $('hl').textContent = out() ? 'Hora del día' : 'Giro de la luz';
 }
 const LOW = { mar: 0x3c4a55, pista: 0x6b6a62, vuelo: 0x8fa3b0, estudio: 0 }, NAME = { mar: 'Mar', pista: 'Pista', vuelo: 'Vuelo', estudio: 'Estudio' };
@@ -159,32 +156,46 @@ const tog = (id, k, f) => { const b = $(id), s = () => { b.setAttribute('aria-pr
 for (const [k, v] of extra) { st[k] = !!v[1]; tog('x-' + k, k); } const sync = () => extra.forEach(([k]) => $('x-' + k).setAttribute('aria-pressed', st[k]));
 tog('rot', 'rot', () => { ctl.autoRotate = st.rot; }); tog('mov', 'move'); tog('lin', 'lines', () => edges.forEach(l => { l.visible = st.lines; })); tog('ref', 'tags', () => { $('tags').hidden = !st.tags; if (st.tags) $('hint').classList.add('off'); });
 $('pan').onclick = () => { const o = document.body.classList.toggle('min'); $('pan').setAttribute('aria-expanded', !o); $('pan').textContent = o ? 'Mostrar controles' : 'Ocultar controles'; size(); };
-ctl.addEventListener('change', () => wake(2)); for (const e of ['pointerdown', 'pointermove', 'input', 'keydown', 'resize']) addEventListener(e, () => wake(), { passive: true });
+// wheel and arrow keys add to a pending move that eases out, instead of jumping a step
+const ease = { zoom: 0, th: 0, ph: 0 }, sph = new T.Spherical(), tmpV = new T.Vector3();
+cv.addEventListener('wheel', e => { e.preventDefault(); e.stopImmediatePropagation(); const d = e.deltaY * (e.deltaMode === 1 ? 18 : 1) * (e.ctrlKey ? 6 : 1); ease.zoom = T.MathUtils.clamp(ease.zoom + T.MathUtils.clamp(d, -160, 160) * .0016, -1.1, 1.1); $('hint').classList.add('off'); wake(false); }, { capture: true, passive: false });
+function glide(dt) {
+  if (Math.abs(ease.zoom) + Math.abs(ease.th) + Math.abs(ease.ph) < 2e-4) { ease.zoom = ease.th = ease.ph = 0; return; }
+  const k = 1 - Math.exp(-dt * 8); sph.setFromVector3(tmpV.copy(cam.position).sub(ctl.target)); sph.radius = T.MathUtils.clamp(sph.radius * Math.exp(ease.zoom * k), ctl.minDistance, ctl.maxDistance); sph.theta += ease.th * k; sph.phi = T.MathUtils.clamp(sph.phi + ease.ph * k, .01, ctl.maxPolarAngle);
+  for (const n in ease) ease[n] *= 1 - k; cam.position.setFromSpherical(sph).add(ctl.target);
+}
+for (const e of ['click', 'input', 'resize']) addEventListener(e, () => wake(), { passive: true }); // turning the camera is noticed on its own
 ctl.addEventListener('start', () => { document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', false)); $('hint').classList.add('off'); });
 const grab = e => { if (e.target === cv && fly) { fly = null; ctl.enabled = true; } }; addEventListener('pointerdown', grab, true); addEventListener('wheel', grab, { capture: true, passive: true }); // the hand always wins over a camera move
-addEventListener('keydown', e => { if (e.target.matches('input')) return; const k = e.key, i = +k - 1, ks = Object.keys(VIEWS); if (ks[i]) go(ks[i]); else if (/^Arrow/.test(k)) { e.preventDefault(); const s = new T.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)); if (k === 'ArrowLeft') s.theta -= .1; if (k === 'ArrowRight') s.theta += .1; if (k === 'ArrowUp') s.phi -= .07; if (k === 'ArrowDown') s.phi += .07; s.phi = Math.min(ctl.maxPolarAngle, Math.max(.01, s.phi)); cam.position.setFromSpherical(s).add(ctl.target); } });
+addEventListener('keydown', e => { if (e.target.matches('input')) return; const k = e.key, i = +k - 1, ks = Object.keys(VIEWS); if (ks[i]) go(ks[i]); else if (/^Arrow/.test(k)) { e.preventDefault(); wake(false); if (k === 'ArrowLeft') ease.th -= .16; if (k === 'ArrowRight') ease.th += .16; if (k === 'ArrowUp') ease.ph -= .1; if (k === 'ArrowDown') ease.ph += .1; } });
 
-function size() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; const min = document.body.classList.contains('min'), wide = w > 760; cam.setViewOffset(w, h, min || !wide ? 0 : 112, min ? 0 : wide ? 46 : -h * .15, w, h); // keep the model clear of the panels
+function size() { const w = innerWidth, h = innerHeight; const dpr = Math.min(devicePixelRatio, 2), px = Math.min(1, Math.sqrt((low ? 2.6e6 : 8.5e6) / (w * h * dpr * dpr))) * dpr; R.setPixelRatio(px); R.setSize(w, h, false); image.size(cv.width, cv.height); wake(); cam.aspect = w / h; const min = document.body.classList.contains('min'), wide = w > 760; cam.setViewOffset(w, h, min || !wide ? 0 : 112, min ? 0 : wide ? 46 : -h * .15, w, h); // keep the model clear of the panels
   cam.updateProjectionMatrix(); } addEventListener('resize', size); size();
-// If the machine cannot keep up, lower the resolution a step at a time instead of stuttering.
-let slow = 0, seen = 0;
+// Moving pictures get lighter if the machine falls behind and sharpen again when it catches up. A still is always full size.
+let beatS = 0, bad = 0, hold = 0, wait = 90, skip = 20; const beat = [], seenCam = new T.Matrix4(); if (devicePixelRatio > 1.4) image.shift(1);
 function pace(ms) {
-  if (ms > 250) { slow = seen = 0; return; } // tab was hidden
-  slow += ms; if (++seen < 45) return; const avg = slow / seen; slow = seen = 0;
-  if (avg > 27 && ratio > .8) { ratio = Math.max(.8, ratio * .82); R.setPixelRatio(ratio); }
+  if (skip-- > 0) return; skip = 0; beat.push(ms); if (beat.length < 20) return;
+  const mid = beat.sort((a, b) => a - b).slice(0, 18).reduce((a, b) => a + b) / 18; beat.length = 0; // without the two worst, so one hiccup changes nothing
+  if (mid > 18.6) { hold = 0; if (++bad > 1 || mid > 24) { bad = 0; if (image.shift(mid > 30 ? 2 : 1)) { skip = 5; wait = Math.min(wait * 1.6, 900); } } } else { bad = 0; if (mid < 17.4 && (hold += 20) > wait) { hold = 0; if (image.shift(-1)) skip = 5; } }
 }
 const tagEl = [...document.querySelectorAll('.tag')], tagD = Object.values(DET), tv = V3(); let last = 0, tm = 0;
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last || 0, dt = Math.min(.05, ms / 1000); last = now;
-  if (fly) { fly.t = Math.min(1, fly.t + dt / 1.5); const e = fly.t < .5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2; const s = new T.Spherical(T.MathUtils.lerp(fly.s0.radius, fly.s1.radius, e), T.MathUtils.lerp(fly.s0.phi, fly.s1.phi, e), fly.s0.theta + fly.d * e); ctl.target.lerpVectors(fly.a, fly.b, e); cam.position.setFromSpherical(s).add(ctl.target); cam.lookAt(ctl.target); if (fly.t === 1) { fly = null; ctl.enabled = true; ctl.update(); } } else ctl.update(dt);
-  if (st.move) { tm += dt; for (const [o, ax, v] of spin) o.rotation[ax] += v * dt; if (wu) { wu.time.value = tm; wu.run.value += dt * 9; } skyU.uRun.value += dt * .05; if (st.mode === 'mar') { ship.rotation.z = Math.sin(tm * .62) * .0065; ship.rotation.x = Math.sin(tm * .47 + 1) * .011; ship.position.y = Math.sin(tm * .7) * .16; } }
+  if (fly) { fly.t = Math.min(1, fly.t + dt / 1.5); const e = fly.t < .5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2; const s = new T.Spherical(T.MathUtils.lerp(fly.s0.radius, fly.s1.radius, e), T.MathUtils.lerp(fly.s0.phi, fly.s1.phi, e), fly.s0.theta + fly.d * e); ctl.target.lerpVectors(fly.a, fly.b, e); cam.position.setFromSpherical(s).add(ctl.target); cam.lookAt(ctl.target); if (fly.t === 1) { fly = null; ctl.enabled = true; ctl.update(); } } else { glide(dt); ctl.update(dt); }
+  if (st.move) { tm += dt; for (const [o, ax, v] of spin) o.rotation[ax] += v * dt; if (wu) { wu.time.value = tm; wu.run.value += dt * 9; } skyU.uRun.value += dt * .035; if (st.mode === 'mar') { ship.rotation.z = Math.sin(tm * .62) * .0065; ship.rotation.x = Math.sin(tm * .47 + 1) * .011; ship.position.y = Math.sin(tm * .7) * .16; } }
   cfg.tick?.(dt, st, tm); if (['mar', 'pista'].includes(st.mode) && cam.position.y < (st.mode === 'mar' ? 0 : cfg.floorY) + .7) cam.position.y = (st.mode === 'mar' ? 0 : cfg.floorY) + .7;
-  if (!st.move && !fly && awake <= 0) { slow = seen = 0; return; } awake--; // nothing moved: keep the last picture
-  pace(ms); R.render(scene, cam);
+  // redraw in full while anything moves; otherwise refine the still and then rest
+  const baking = out() && sky3.step(low ? 1 : 2); cam.updateMatrixWorld(); const same = cam.matrixWorld.equals(seenCam); seenCam.copy(cam.matrixWorld);
+  const alive = !same || fly || baking || (st.move && (st.mode === 'mar' || st.mode === 'vuelo' || spin.length)) || cfg.busy?.(); still = alive ? 0 : still + 1;
+  if (still > 6 && image.count >= image.max) return; if (alive && !baking) pace(ms); else { beat.length = 0; skip = 4; }
+  // shadows only change when the model or the light does, not when the camera turns
+  const turning = cfg.busy?.() || (st.move && (st.mode === 'mar' || st.mode === 'vuelo' || spin.length)); if (turning && ++beatS % 3 === 0) dirty = 1; // slow motions: every third frame is enough
+  if (dirty) { dirty--; R.shadowMap.needsUpdate = true; } sun.shadow.radius = (out() ? 3 : 6) + (still > 6 ? image.count % 32 : 0) / 100;
+  image.render(scene, cam, still > 6);
   if (st.tags) tagEl.forEach((el, i) => { tv.copy(tagD[i][3]); tv.y += tagD[i][5] ?? 4; tv.applyMatrix4(ship.matrixWorld).project(cam); const hid = tv.z > 1 || (tagD[i][4] && !tagD[i][4].includes(st.mode)); el.style.display = hid ? 'none' : ''; el.style.transform = `translate(-50%,-100%) translate(${(tv.x * .5 + .5) * innerWidth}px,${(-tv.y * .5 + .5) * innerHeight}px)`; });
 }
 { const v = VIEWS[cfg.start]; const f = Math.tan(cam.fov * Math.PI / 360), d = Math.min(600, Math.max(v[2] / 2 / f / cam.aspect, v[2] * (cfg.frame ?? .36) / 2 / f)) * (innerWidth > 760 ? innerWidth / (innerWidth - 224) : 1.04); ctl.target.copy(v[3]); cam.position.copy(V3(...v[1]).normalize().multiplyScalar(d).add(v[3])); ctl.update(); } mode(cfg.modes[0]); ready = true; sync(); document.querySelector(`[data-v=${cfg.start}]`).setAttribute('aria-pressed', true);
-const api = { st, mode, light, cam, ctl, scene, R, ship, go, VIEWS, DET, sun, edges, flyDone: () => { if (fly) fly.t = .999; } };
+const api = { image, get share() { return image.share; }, sky3, st, mode, light, cam, ctl, scene, R, ship, go, VIEWS, DET, sun, edges, flyDone: () => { if (fly) fly.t = .999; } };
 const begin = () => requestAnimationFrame(t => { last = t; wake(); frame(t); $('load')?.remove(); });
 R.compileAsync(scene, cam).then(begin, begin); // shaders compile off the main thread
 return api;
