@@ -83,6 +83,14 @@ return class Kit {
   }
 };
 }
+// Small parts that only matter from close by, split along the hull so the viewer can leave out the far ones.
+export function makeFine(Kit, span = 20) {
+  return class Fine extends Kit {
+    constructor() { super('fino'); this.part = {}; }
+    add(m, geo) { const i = Math.floor(geo.attributes.position.array[0] / span); (this.part[i] ||= new Kit('fino' + i)).add(m, geo); }
+    done(parent) { for (const i in this.part) { const g = this.part[i].done(parent); g.traverse(o => { o.castShadow = false; }); const b = new T.Box3().setFromObject(g); g.userData.near = b; } }
+  };
+}
 export function creaseLines(group, angle = 24) {
   const mat = new T.LineBasicMaterial({ color: 0x0b1a26, transparent: true, opacity: .8 }), list = [], out = [];
   group.traverse(o => { if (o.isMesh && !['net', 'glass3'].includes(o.userData.m)) list.push(o); });

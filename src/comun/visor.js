@@ -208,6 +208,7 @@ function pace(ms) {
   const mid = beat.sort((a, b) => a - b).slice(0, 18).reduce((a, b) => a + b) / 18; beat.length = 0; // without the two worst, so one hiccup changes nothing
   if (mid > 18.6) { hold = 0; if (++bad > 1 || mid > 24) { bad = 0; if (image.shift(mid > 30 ? 2 : 1)) { skip = 5; wait = Math.min(wait * 1.6, 900); } } } else { bad = 0; if (mid < 17.4 && (hold += 20) > wait) { hold = 0; if (image.shift(-1)) skip = 5; } }
 }
+const fino = ship.children.filter(o => o.userData.near);
 const tagEl = [...document.querySelectorAll('.tag')], tagD = Object.values(DET), tv = V3(); let last = 0, tm = 0;
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last || 0, dt = Math.min(.05, ms / 1000); last = now;
@@ -216,6 +217,7 @@ function frame(now) {
   if (dive.on) { if (!st.move) ship.rotation.z = 0; diveStep(dt); } if (dive.under && st.move) { deep.U.uT.value = tm; deep.U.uRunW.value += dt * 7; }
   if (dive.under) deep.U.uK.value = Math.min(1, 230 / cam.position.distanceTo(ctl.target)); // a far camera (a phone held upright) still gets to see the boat
   cfg.tick?.(dt, st, tm); if (!dive.on && ['mar', 'pista'].includes(st.mode) && cam.position.y < (st.mode === 'mar' ? 0 : cfg.floorY) + .7) cam.position.y = (st.mode === 'mar' ? 0 : cfg.floorY) + .7;
+  for (const g of fino) g.visible = g.userData.near.distanceToPoint(cam.position) < (low ? 42 : 80); // fine detail is only drawn where it can be seen
   // redraw in full while anything moves; otherwise refine the still and then rest
   const baking = out() && !dive.under && sky3.step(low ? 1 : 2); cam.updateMatrixWorld(); const same = cam.matrixWorld.elements.every((v, i) => Math.abs(v - seenCam.elements[i]) < 1e-9); /* not exact: the controls can wobble in the last decimal for ever */ seenCam.copy(cam.matrixWorld);
   const alive = !same || fly || baking || dive.on || (st.move && (atSea() || st.mode === 'vuelo' || spin.length)) || cfg.busy?.(); still = alive ? 0 : still + 1;
