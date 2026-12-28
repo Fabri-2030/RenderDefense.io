@@ -12,6 +12,7 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | **KDX-III 995** (`src/kdx3`) | Una captura en perspectiva y miniaturas | Mar, estudio |
 | **Hobart 39** (`src/hobart`) | Trece imágenes en perspectiva y fotos públicas | Mar, estudio |
 | **Columbia** (`src/columbia`) | Once imágenes en perspectiva | Superficie, sumergido, estudio |
+| **Scorpène** (`src/scorpene`) | Vistas de los dos lados, de popa y en perspectiva | Superficie, sumergido, estudio |
 
 ## Usar
 
@@ -60,6 +61,7 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 - **MQ-9:** medidas tomadas de las cotas del plano, incluida la envergadura de 86 pies. El sensor, las antenas, el armamento, la pintura y la matrícula salen de las fotos. El mecanismo del tren y el interior del motor son aproximados.
 - **Daegu 821:** no hay plano. Las medidas salen de reconstruir la cámara de cada imagen, con 122 m de eslora como escala. Los equipos chicos de cubierta y lo que ninguna imagen muestra son aproximados.
 - **Columbia:** no hay plano. Las medidas salen de reconstruir la cámara de nueve imágenes, con unos 171 m de eslora como escala. Los números de calado, el interior de los tubos y el propulsor por dentro son aproximados.
+- **Scorpène:** calcado del perfil, con 66,4 m de eslora como escala. No se modela el soporte de las imágenes. Los colores de los mástiles son realistas, no los del dibujo, y las juntas de las losetas, el gris y las manchas son aproximados.
 
 ## Tipografía
 
