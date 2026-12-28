@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
+import { Water } from 'three/addons/objects/Water.js';
 import { createViewer } from '../comun/visor.js';
 import { buildShip, P } from './ship.js';
 const V = (...a) => new Vector3(...a), mid = V(2, 9, 0), bajo = ['estudio'];
 window.__v = createViewer({
-  title: 'FCX20', ...buildShip(), floorY: -11, modes: ['mar', 'estudio'], start: 'tres',
+  title: 'FCX20', Water, ...buildShip(), floorY: -11, modes: ['mar', 'estudio'], start: 'tres',
   views: {
     tres: ['Tres cuartos', [.80, .17, .66], 150, V(4, 10, 0)], estribor: ['Estribor', [0, .05, 1], 178, mid], babor: ['Babor', [0, .05, -1], 178, mid], proa: ['Proa', [1, .1, 0], 112, V(0, 14, 0)], popa: ['Popa', [-1, .2, 0], 104, V(-30, 12, 0)],
     planta: ['Planta', [0, 1, .0012], 178, V(0, 0, 0)], plano: ['Como el plano', [-.52, .52, .72], 172, V(0, 5, 0)], quilla: ['Quilla', [-.55, -.42, .8], 172, V(0, 0, 0), bajo]

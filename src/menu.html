@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>RenderDefense: modelos 3D</title>
+<meta name="description" content="Modelos 3D interactivos de buques y aviones, hechos a partir de sus planos. Se giran 360 grados en tiempo real.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--HEAD-->
+<style>
+:root{color-scheme:dark;--ink:#f4f7f8;--bg:#101a21}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:2px 24px;align-items:baseline;padding:18px 32px}
+h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em}header p{margin:0;opacity:.8}
+main{flex:1;display:grid;grid-auto-rows:minmax(300px,1fr);gap:4px}
+a{position:relative;display:flex;align-items:flex-end;overflow:hidden;color:inherit;text-decoration:none;background:#24323c}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+a::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101a21d9,#101a2199 26%,#101a2100 54%)}
+.t{position:relative;z-index:1;padding:28px 32px;max-width:400px}
+h2{margin:0;font-size:clamp(44px,6vw,80px);line-height:1;font-weight:700;letter-spacing:-.02em}
+.t p{margin:8px 0 0}.go{display:inline-block;margin-top:18px;padding:11px 18px;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:600}
+a:hover img,a:focus-visible img{transform:scale(1.025)}
+a:focus-visible{outline:3px solid #fff;outline-offset:-6px}
+@media(max-width:760px){header{padding:14px 16px}main{grid-auto-rows:minmax(330px,1fr)}.t{padding:16px;max-width:none}h2{font-size:44px}.t p{margin-top:4px}.go{margin-top:12px}a::after{background:linear-gradient(0deg,#101a21f2,#101a21b3 38%,#101a2100 66%)}}
+@media(prefers-reduced-motion:reduce){img{transition:none}a:hover img,a:focus-visible img{transform:none}}
+</style></head><body>
+<header><h1>RenderDefense</h1><p>Elegí un modelo para verlo en 3D y girarlo 360°.</p></header>
+<main>
+<!--CARDS-->
+</main>
+<script>
+// Fetch a model's code as soon as someone shows interest in it, so it opens at once.
+const files = /*FILES*/{};
+const get = id => { for (const href of files[id] || []) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.append(l); } delete files[id]; };
+for (const a of document.querySelectorAll('a[data-id]')) for (const e of ['pointerenter', 'touchstart', 'focus']) a.addEventListener(e, () => get(a.dataset.id), { passive: true });
+</script>
+</body></html>

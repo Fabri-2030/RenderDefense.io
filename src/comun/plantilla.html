@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>__TITLE__</title>
-<meta name="claude:search" content="__DESC__">
+<meta name="description" content="__DESC__">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!--HEAD-->
 <style>
 :root{color-scheme:dark;--ink:#f4f7f8;--g:#101a21e0;--l:#ffffff26;--r:#a32a28}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
@@ -9,7 +10,8 @@ body{margin:0;overflow:hidden;background:#24323c;color:var(--ink);font:500 14px/
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0}#c:active{cursor:grabbing}
 header{position:fixed;left:24px;top:20px;pointer-events:none;text-shadow:0 1px 12px #0008}
 h1{margin:0;font-size:38px;line-height:1;font-weight:700;letter-spacing:-.01em}
-#hint{margin:8px 0 0;font-size:15px;max-width:34ch;transition:opacity .6s}#hint.off{opacity:0}
+#menu{pointer-events:auto;display:inline-flex;align-items:center;min-height:44px;color:inherit;font-size:15px;text-underline-offset:4px}
+#hint{margin:4px 0 0;font-size:15px;max-width:34ch;transition:opacity .6s}#hint.off{opacity:0}
 button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 14px;cursor:pointer;border-radius:6px;white-space:nowrap}
 button:hover{background:#ffffff1f}button[aria-pressed=true]{background:var(--ink);color:#101a21}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -26,7 +28,7 @@ label{display:grid;grid-template-columns:1fr auto;padding:12px 14px 4px}input{gr
 @media(max-width:760px){header{left:16px;top:14px}h1{font-size:30px}#hint{display:none}#side{right:8px;top:8px;width:172px;padding:4px}#side button{min-height:40px;padding:0 10px}label{padding:8px 10px 0}.row b{display:none}#bar{padding:6px 8px 8px}#pan{right:8px;bottom:110px}}
 </style></head><body>
 <canvas id="c" tabindex="0" aria-label="Modelo 3D de __TITLE__. Flechas para girar, teclas 1 a 8 para las vistas."></canvas>
-<header><h1 id="h">__TITLE__</h1><p id="hint">Arrastrá para girar, rueda o pellizco para acercar, clic derecho para desplazar.</p></header>
+<header><h1 id="h">__TITLE__</h1><!--MENU--><p id="hint">Arrastrá para girar, rueda o pellizco para acercar, clic derecho para desplazar.</p></header>
 <div id="tags" hidden></div>
 <section id="side" aria-label="Escena"><div class="two" id="modos"></div>
 <label><span id="hl">Hora del día</span><output id="hv"></output><input id="hora" type="range" min="6.5" max="17.6" step="0.05" value="16"></label>
