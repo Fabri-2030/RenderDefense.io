@@ -4,21 +4,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!--HEAD-->
 <style>
-:root{color-scheme:dark;--ink:#f4f7f8;--bg:#101a21}
+:root{color-scheme:dark;--ink:#fafafa;--dim:#a1a1a1;--l:#2b2b2b;--mono:"Geist Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif}
-header{display:flex;flex-wrap:wrap;gap:2px 24px;align-items:baseline;padding:18px 32px}
-h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em}header p{margin:0;opacity:.8}
-main{flex:1;display:grid;grid-auto-rows:minmax(300px,1fr);gap:4px}
-a{position:relative;display:flex;align-items:flex-end;overflow:hidden;color:inherit;text-decoration:none;background:#24323c}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:#000;color:var(--ink);font:400 16px/1.45 Geist,system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:2px 24px;align-items:baseline;padding:18px 32px;border-bottom:1px solid var(--l)}
+h1{margin:0;font-size:22px;font-weight:400;letter-spacing:-.01em}header p{margin:0;color:var(--dim)}
+main{flex:1;display:grid;grid-auto-rows:minmax(300px,1fr);gap:1px;background:var(--l)}
+a{position:relative;display:flex;align-items:flex-end;overflow:hidden;color:inherit;text-decoration:none;background:#000}
 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
-a::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101a21d9,#101a2199 26%,#101a2100 54%)}
+a::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000000e6,#000000a6 26%,#0000 56%)}
 .t{position:relative;z-index:1;padding:28px 32px;max-width:400px}
-h2{margin:0;font-size:clamp(44px,6vw,80px);line-height:1;font-weight:700;letter-spacing:-.02em}
-.t p{margin:8px 0 0}.go{display:inline-block;margin-top:18px;padding:11px 18px;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:600}
+h2{margin:0;font-size:clamp(44px,6vw,80px);line-height:1;font-weight:400;letter-spacing:-.03em}
+.t p{margin:8px 0 0}.go{display:inline-block;margin-top:18px;padding:14px 16px;border:1px solid #6b6b6b;background:#000;font:400 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;transition:color .15s,background-color .15s,border-color .15s}a:hover .go,a:focus-visible .go{background:#fff;border-color:#fff;color:#000}
 a:hover img,a:focus-visible img{transform:scale(1.025)}
 a:focus-visible{outline:3px solid #fff;outline-offset:-6px}
-@media(max-width:760px){header{padding:14px 16px}main{grid-auto-rows:minmax(330px,1fr)}.t{padding:16px;max-width:none}h2{font-size:44px}.t p{margin-top:4px}.go{margin-top:12px}a::after{background:linear-gradient(0deg,#101a21f2,#101a21b3 38%,#101a2100 66%)}}
+@media(max-width:760px){header{padding:14px 16px}main{grid-auto-rows:minmax(330px,1fr)}.t{padding:16px;max-width:none}h2{font-size:44px}.t p{margin-top:4px}.go{margin-top:12px}a::after{background:linear-gradient(0deg,#000000f2,#000000b3 38%,#0000 66%)}}
 @media(prefers-reduced-motion:reduce){img{transition:none}a:hover img,a:focus-visible img{transform:none}}
 </style></head><body>
 <header><h1>RenderDefense</h1><p>Elegí un modelo para verlo en 3D y girarlo 360°.</p></header>

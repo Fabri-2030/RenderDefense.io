@@ -58,3 +58,7 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 - **MQ-9:** medidas tomadas de las cotas del plano, incluida la envergadura de 86 pies. El sensor, las antenas, el armamento, la pintura y la matrícula salen de las fotos. El mecanismo del tren y el interior del motor son aproximados.
 - **Daegu 821:** no hay plano. Las medidas salen de reconstruir la cámara de cada imagen, con 122 m de eslora como escala. Los equipos chicos de cubierta y lo que ninguna imagen muestra son aproximados.
 - **Columbia:** no hay plano. Las medidas salen de reconstruir la cámara de nueve imágenes, con unos 171 m de eslora como escala. Los números de calado, el interior de los tubos y el propulsor por dentro son aproximados.
+
+## Tipografía
+
+Geist y Geist Mono, con licencia libre SIL Open Font License 1.1.

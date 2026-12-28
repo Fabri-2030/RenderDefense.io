@@ -141,7 +141,7 @@ function light() {
   else if (out()) { sun.position.copy(d).multiplyScalar(200); sun.intensity = 2.2 + 1.9 * day; fill.intensity = 0; R.toneMappingExposure = 1.02; scene.environmentIntensity = .8; bounce.intensity = { pista: 1.3, vuelo: 1.9, mar: .7 }[st.mode === 'sumergido' ? 'mar' : st.mode] * (.15 + .85 * day);
     clearTimeout(envT); const go = () => { sky3.bake(); const t = pm.fromScene(skyScene, 0, 1, 100); seaEnv?.dispose(); seaEnv = t; if (out() && !dive.under) scene.environment = t.texture; wake(); }; seaEnv ? envT = setTimeout(go, 60) : go(); }
   else { const az2 = (st.hour - 6) / 12 * Math.PI * 2 + .55; sun.position.set(Math.cos(az2) * 130, 150, Math.sin(az2) * -130); sun.color.set(0xfff6ea); sun.intensity = 2; fill.position.set(-Math.cos(az2) * 100, -70, Math.sin(az2) * 100); fill.intensity = .6; bounce.intensity = 0; scene.environment = roomEnv(); scene.environmentIntensity = .42; R.toneMappingExposure = 1.08; }
-  const h = Math.floor(st.hour); $('hv').textContent = out() ? `${h}:${String(Math.round((st.hour - h) * 60)).padStart(2, '0')}` : `${Math.round((st.hour - 6) / 12 * 360)}°`; $('hl').textContent = out() ? 'Hora del día' : 'Giro de la luz';
+  const hr = $('hora'); $('reg').style.setProperty('--p', (st.hour - hr.min) / (hr.max - hr.min) * 100 + '%'); const h = Math.floor(st.hour); $('hv').textContent = out() ? `${h}:${String(Math.round((st.hour - h) * 60)).padStart(2, '0')}` : `${Math.round((st.hour - 6) / 12 * 360)}°`; $('hl').textContent = out() ? 'Hora del día' : 'Giro de la luz';
 }
 const LOW = { mar: 0x3c4a55, sumergido: 0x3c4a55, pista: 0x6b6a62, vuelo: 0x8fa3b0, estudio: 0 }, NAME = { mar: 'Mar', sumergido: 'Sumergido', pista: 'Pista', vuelo: 'Vuelo', estudio: 'Estudio' };
 function mode(id) {
@@ -167,7 +167,7 @@ function flyTo(dir, w, tgt) {
 function go(id) { const v = VIEWS[id] || DET[id]; if (v[4] && !v[4].includes(st.mode)) mode(v[4][0]); flyTo(v[1], v[2], v[3]); document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id)); }
 document.title = $('h').textContent = cfg.title;
 const btn = ([k, v]) => `<button data-v="${k}" aria-pressed="false">${v[0]}</button>`;
-$('vis').innerHTML = Object.entries(VIEWS).map(btn).join(''); $('det').innerHTML = Object.entries(DET).map(btn).join('');
+$('vis').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" aria-pressed="false"><span class="tk" aria-hidden="true">${'<i></i>'.repeat(10)}</span>${v[0]}</button>`).join(''); $('det').innerHTML = '<span class="lab">Detalles</span>' + Object.entries(DET).map(btn).join('');
 $('tags').innerHTML = Object.entries(DET).map(([k, v]) => `<button class="tag" data-v="${k}">${v[0]}</button>`).join('');
 document.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); });
 $('modos').innerHTML = cfg.modes.map(m => `<button data-m="${m}">${NAME[m]}</button>`).join(''); $('modos').style.gridTemplateColumns = `repeat(${cfg.modes.length},auto)`; $('modos').onclick = e => e.target.dataset.m && mode(e.target.dataset.m); $('hora').value = st.hour; $('hora').oninput = e => { st.hour = +e.target.value; light(); };
@@ -175,10 +175,10 @@ const extra = Object.entries(cfg.toggles || {}); $('extra').innerHTML = extra.ma
 const tog = (id, k, f) => { const b = $(id), s = () => { b.setAttribute('aria-pressed', st[k]); f?.(); }; b.onclick = () => { st[k] = !st[k]; s(); }; s(); };
 for (const [k, v] of extra) { st[k] = !!v[1]; tog('x-' + k, k); } const sync = () => extra.forEach(([k]) => $('x-' + k).setAttribute('aria-pressed', st[k]));
 tog('rot', 'rot', () => { ctl.autoRotate = st.rot; }); tog('mov', 'move'); tog('lin', 'lines', () => edges.forEach(l => { l.visible = st.lines; })); tog('ref', 'tags', () => { $('tags').hidden = !st.tags; if (st.tags) $('hint').classList.add('off'); });
-$('pan').onclick = () => { const o = document.body.classList.toggle('min'); $('pan').setAttribute('aria-expanded', !o); $('pan').textContent = o ? 'Mostrar controles' : 'Ocultar controles'; size(); };
+$('pan').onclick = () => { const o = document.body.classList.toggle('min'); $('pan').setAttribute('aria-expanded', !o); $('pt').textContent = o ? 'Mostrar' : 'Ocultar'; size(); };
 // Trackpad: two fingers sliding turn the model (with Shift they move it), a pinch zooms; no click needed. Every gesture adds to a
 // pending move that eases out, instead of jumping a step. Browsers report a pinch as a wheel with Ctrl; Safari has its own events.
-const ease = { zoom: 0, th: 0, ph: 0, x: 0, y: 0 }, sph = new T.Spherical(), tmpV = new T.Vector3(), overModel = e => !e.target.closest?.('#side,#bar');
+const ease = { zoom: 0, th: 0, ph: 0, x: 0, y: 0 }, sph = new T.Spherical(), tmpV = new T.Vector3(), overModel = e => !e.target.closest?.('#side,#bar,#top');
 const letGo = () => { if (fly) { fly = null; ctl.enabled = true; } }, zoomBy = z => { letGo(); ease.zoom = T.MathUtils.clamp(ease.zoom + z, -1.1, 1.1); wake(false); }, moved = () => { document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', false)); $('hint').classList.add('off'); };
 addEventListener('wheel', e => {
   if (e.ctrlKey) e.preventDefault(); if (!overModel(e)) return; e.preventDefault(); e.stopImmediatePropagation(); letGo(); moved();
@@ -199,7 +199,7 @@ ctl.addEventListener('start', moved);
 addEventListener('pointerdown', e => { if (e.target === cv) letGo(); }, true); // the hand always wins over a camera move
 addEventListener('keydown', e => { if (e.target.matches('input')) return; const k = e.key, i = +k - 1, ks = Object.keys(VIEWS); if (ks[i]) go(ks[i]); else if (/^[-+=]$/.test(k) && !e.metaKey && !e.ctrlKey) zoomBy(k === '-' ? .2 : -.2); else if (/^Arrow/.test(k)) { e.preventDefault(); wake(false); if (k === 'ArrowLeft') ease.th -= .16; if (k === 'ArrowRight') ease.th += .16; if (k === 'ArrowUp') ease.ph -= .1; if (k === 'ArrowDown') ease.ph += .1; } });
 
-function size() { const w = innerWidth, h = innerHeight; const dpr = Math.min(devicePixelRatio, 2), px = Math.min(1, Math.sqrt((low ? 2.6e6 : 8.5e6) / (w * h * dpr * dpr))) * dpr; R.setPixelRatio(px); R.setSize(w, h, false); deep?.px(h * px / (2 * Math.tan(cam.fov * Math.PI / 360))); image.size(cv.width, cv.height); wake(); cam.aspect = w / h; const min = document.body.classList.contains('min'), wide = w > 760; cam.setViewOffset(w, h, min || !wide ? 0 : 112, min ? 0 : wide ? 46 : -h * .15, w, h); // keep the model clear of the panels
+function size() { const w = innerWidth, h = innerHeight; const dpr = Math.min(devicePixelRatio, 2), px = Math.min(1, Math.sqrt((low ? 2.6e6 : 8.5e6) / (w * h * dpr * dpr))) * dpr; R.setPixelRatio(px); R.setSize(w, h, false); deep?.px(h * px / (2 * Math.tan(cam.fov * Math.PI / 360))); image.size(cv.width, cv.height); wake(); cam.aspect = w / h; const min = document.body.classList.contains('min'), wide = w > 760; cam.setViewOffset(w, h, min || !wide ? 0 : 126, min ? 0 : wide ? 24 : -40, w, h); // keep the model clear of the panels
   cam.updateProjectionMatrix(); } addEventListener('resize', size); size();
 // Moving pictures get lighter if the machine falls behind and sharpen again when it catches up. A still is always full size.
 let beatS = 0, bad = 0, hold = 0, wait = 90, skip = 20; const beat = [], seenCam = new T.Matrix4(); if (devicePixelRatio > 1.4) image.shift(1);
