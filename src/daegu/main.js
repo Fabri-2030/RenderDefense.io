@@ -11,8 +11,8 @@ window.__v = createViewer({
   },
   // label, direction, width, target, modes where it is visible, height of the tag
   details: {
-    canon: ['Cañón de proa', [.62, .3, -.8], 26, P(21, 6.4), null, 4], vls: ['Lanzador vertical', [.5, .75, -.6], 26, P(31, 6), null, 2], puente: ['Puente de mando', [.8, .2, -.6], 38, P(44, 13), null, 6], mastil: ['Mástil y radar', [.6, .1, -.8], 46, P(56, 21.5), null, 13],
-    chimenea: ['Chimenea', [-.55, .6, .75], 36, P(69, 12), null, 4], bote: ['Botes', [-.2, .28, .95], 26, P(76.5, 8, 4.5), null, 3], phalanx: ['Phalanx', [-.75, .3, .6], 18, P(98, 11), null, 5], hangar: ['Hangar', [-.95, .22, .3], 34, P(101, 6.5), null, 5], heli: ['Cubierta de vuelo', [-.6, .7, .5], 40, P(112, 3.5), null, 2],
+    canon: ['Cañón Mk 45', [.62, .3, -.8], 18, P(21, 5.1), null, 4], vls: ['Lanzador vertical', [.5, .75, -.6], 26, P(31, 6), null, 2], puente: ['Puente de mando', [.8, .2, -.6], 38, P(44, 13), null, 6], mastil: ['Mástil y radar', [.6, .1, -.8], 46, P(56, 21.5), null, 13],
+    chimenea: ['Chimenea', [-.55, .6, .75], 36, P(69, 12), null, 4], bote: ['Botes', [-.2, .28, .95], 26, P(76.5, 8, 4.5), null, 3], phalanx: ['Phalanx', [-.75, .3, .6], 13, P(98, 11), null, 5], hangar: ['Hangar', [-.95, .22, .3], 34, P(101, 6.5), null, 5], heli: ['Cubierta de vuelo', [-.6, .7, .5], 40, P(112, 3.5), null, 2],
     ancla: ['Ancla', [.5, .02, -.88], 20, P(8, 2.6, -3.4), null, 2], helices: ['Hélices y timones', [-.75, -.1, .7], 30, P(116, -3), bajo, 2]
   }
 });

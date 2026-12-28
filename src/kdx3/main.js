@@ -11,7 +11,7 @@ window.__v = createViewer({
   },
   // label, direction, width, target, modes where it is visible, height of the tag
   details: {
-    canon: ['Cañón de proa', [.62, .3, -.8], 28, P(29, 11.5), null, 4], vls: ['Celdas de proa', [.5, .75, -.6], 28, P(40, 11.5), null, 2], phalanx: ['Phalanx', [.72, .3, -.62], 18, P(48.6, 17.6), null, 4], radar: ['Radar', [.68, .12, -.74], 26, P(55.5, 14.5, -7), null, 3], puente: ['Puente', [.8, .26, -.56], 32, P(58, 19.5), null, 5],
+    canon: ['Cañón Mk 45', [.62, .3, -.8], 18, P(29, 11.5), null, 4], vls: ['Celdas de proa', [.5, .75, -.6], 28, P(40, 11.5), null, 2], phalanx: ['Phalanx', [.72, .3, -.62], 13, P(48.6, 17.6), null, 4], radar: ['Radar', [.68, .12, -.74], 26, P(55.5, 14.5, -7), null, 3], puente: ['Puente', [.8, .26, -.56], 32, P(58, 19.5), null, 5],
     mastil: ['Mástil', [.6, .1, -.8], 44, P(66, 29.5), null, 12], chimenea: ['Chimeneas', [.35, .6, .75], 52, P(88, 17), null, 4], bote: ['Botes', [-.1, .24, -.96], 24, P(76, 10.5, -8), null, 2], misiles: ['Misiles', [-.35, .5, -.8], 22, P(89.6, 10), null, 4], vlspopa: ['Celdas de popa', [-.5, .75, -.6], 34, P(134.8, 12), null, 2],
     ram: ['Lanzador RAM', [-.72, .2, -.66], 9.5, P(141.4, 13.9, -4.6), null, 3], hangar: ['Hangar', [-.95, .26, .3], 34, P(144, 9), null, 5], heli: ['Helipuerto', [-.6, .7, .5], 40, P(157, 6), null, 2], ancla: ['Anclas', [.72, .02, -.7], 24, P(6, 8.2, -2), null, 4], helices: ['Hélices', [-.75, -.1, .7], 30, P(160, -4), bajo, 2]
   }

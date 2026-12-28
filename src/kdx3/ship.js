@@ -147,7 +147,7 @@ export function buildShip() {
       const c = [[144, 11.9], [145.2, 11.3], [146.4, 9.6], [147.2, 7.6], [148.6, 6.9], [148.8, 6]], n = c.map(([x, y]) => pt(x, y, s)), m = c.map(([x, y]) => pt(x, y, s, -.25)); k.poly('grey', [pt(144, 6, s), ...n]); k.poly('grey', [pt(144, 6, s, -.25), ...m]); for (let i = 0; i < 5; i++) k.quad('light', n[i], n[i + 1], m[i + 1], m[i]); }
     N.ram(k, fino, fr(141.4, 11.9, -4.6, Math.PI, 1.05), .2); box(k, 'glass', 142.8, 12.1, 2.6, 1.9, 1.5, 2.2, .15); box(k, 'light', 142.8, 13.55, 2.6, 1.9, .2, 2.2, .05); }
   // ---- foredeck: gun, capstans and chain
-  { N.gun127(k, fino, fr(31.3, kny(31.3) - .1, 0, 0, 1.14));
+  { N.gun127(k, fino, fr(31.3, kny(31.3) + .17, 0, 0, 1.14));
     for (const s of [1, -1]) { for (const x of [6, 11, 15.5, 22.5, 27]) N.bollard(k, fino, fr(x, kny(x) - .02, s * (knz(x) - 1.35))); N.hatch(k, fino, fr(24.6, kny(24.6) - .02, s * 4.4)); N.vent(k, fino, fr(26, kny(26) - .02, s * 5.6), 1.1);
       const z = s * 1.35; N.capstan(k, fino, fr(18.6, kny(18.6) - .03, z)); N.chain(k, range(8.4, 18, 48).map(x => P(x, kny(x) + (Math.abs(x - 13.4) < .5 ? .3 : .14), z * lerp(.75, 1, (x - 8.4) / 10))), .11); N.stopper(k, fino, fr(13.4, kny(13.4) - .02, z * .87)); k.cyl('chain', P(8.4, kny(8.4) + .12, z * .75), P(7.6, kny(7.6) - .1, z * .72), .42, .34, 18); N.locker(k, fino, fr(21.4, kny(21.4) - .02, s * 1.7, side(s)), 1.1, 1.3, 1); }
     k.cyl('light', P(.9, kny(.9), 0), P(.9, 13.8, 0), .05, .03, 8); }

@@ -1,7 +1,8 @@
 // Daegu-class frigate 821. Sizes were recovered from ten reference pictures by solving the camera of each one, in metres:
 // x = metres aft of the bow tip, y = height above the top of the black band, z = half-breadth (+ = starboard).
 import * as T from 'three';
-import { lerp, clamp, smooth, curve, interp, patched, std, makeKit, creaseLines } from '../comun/kit.js';
+import { lerp, clamp, smooth, curve, interp, patched, std, makeKit, makeFine, creaseLines } from '../comun/kit.js';
+import { makeParts } from '../comun/piezas.js';
 import { STEEL } from '../comun/barco.js';
 export const S = 1.23, X0 = 60.2, DRAFT = .25; // DRAFT lifts the band so half of it shows above the sea
 export const P = (x, y, z = 0) => new T.Vector3((X0 - x) * S, (y + DRAFT) * S, z * S);
@@ -17,10 +18,10 @@ const MESH = `
  vec2 l=1.-smoothstep(vec2(.11),vec2(.11)+fw,e);float ln=max(l.x,l.y);diffuseColor.a*=mix(ln,.36,smoothstep(.35,1.,max(fw.x,fw.y)));`;
 export const mats = {
   grey: patched(std(0x7c8184, .62, .06), WORN), pale: patched(std(0xafb3b4, .6, .05), WORN), deck: patched(std(0x74777b, .88), STEEL), black: std(0x0c0c0d, .6), red: patched(std(0x742a1b, .7), WORN), boot: patched(std(0x141314, .6), STEEL),
-  light: std(0x92979a, .55, .1), panel: std(0x8b9093, .7, .05), line: std(0x4b4a48, .8), glass: std(0x030405, .07, .3), dark: std(0x26282a, .55, .35), brass: std(0xa67c36, .34, .85), white: std(0xe9ecec, .32), dome: std(0xb9c4c4, .25), soot: std(0x15100f, .85), chain: std(0x1f211d, .7, .3), orange: std(0xa8431f, .6), lampR: std(0xff3020, .4, 0, { emissive: 0xff2010, emissiveIntensity: 1.2 }), lampG: std(0x20ff60, .4, 0, { emissive: 0x10e050, emissiveIntensity: 1 }),
+  light: std(0x92979a, .55, .1), panel: std(0x8b9093, .7, .05), line: std(0x4b4a48, .8), glass: std(0x030405, .07, .3), dark: std(0x26282a, .55, .35), brass: std(0xa67c36, .34, .85), white: std(0xe9ecec, .32), dome: std(0xb9c4c4, .25), soot: std(0x15100f, .85), chain: std(0x1f211d, .7, .3), orange: std(0xa8431f, .6), alert: std(0xa82a1f, .6), rail: std(0x92979a, .55, .1), lampR: std(0xff3020, .4, 0, { emissive: 0xff2010, emissiveIntensity: 1.2 }), lampG: std(0x20ff60, .4, 0, { emissive: 0x10e050, emissiveIntensity: 1 }),
   net: patched(std(0x3b3d3e, .8, 0, { transparent: true, depthWrite: false }), MESH)
 };
-const Kit = makeKit(P, S, mats);
+const Kit = makeKit(P, S, mats), Fine = makeFine(Kit), N = makeParts(S);
 
 // ---- hull lines
 const kny = curve([[0, 6.3], [8, 4.75], [16, 3.75], [25, 3.05], [35, 2.7], [70, 2.55], [100, 2.8], [122, 3.24]]), knz = curve([[0, .03], [2, .95], [5, 2.25], [10, 4.05], [16, 5.75], [23, 7.05], [30, 7.75], [38, 8.08], [60, 8.15], [90, 8], [122, 7.65]]);
@@ -72,7 +73,7 @@ function decal(text, x, y, s, w, h) { // white number that follows the hull plat
 }
 
 export function buildShip() {
-  const ship = new T.Group(), k = new Kit('casco'), spin = []; hull(k);
+  const ship = new T.Group(), fino = new Fine(), k = new Kit('casco'), spin = []; hull(k);
   // ---- side walls, flush with the hull above the knuckle. Corners: aft-low, fwd-low, fwd-high, aft-high
   const pt = (x, y, s, o = 0) => P(x, y, s * (hz(x, y) + o)), wall = (a, b, c, d, m = 'grey', o = 0) => { for (const s of [1, -1]) k.grid(m, range(0, 1, Math.max(1, Math.ceil(Math.abs(a[0] - b[0]) / 4))).map(u => range(0, 1, 3).map(v => { const x = lerp(lerp(a[0], b[0], u), lerp(d[0], c[0], u), v), lo = u2 => (a[1] === 'k' ? kny(x) : lerp(a[1], b[1], u2)), y = lerp(lo(u), lerp(d[1], c[1], u), v); return pt(x, y, s, o); }))); };
   wall([101.5, 'k'], [34.4, 'k'], [35.5, 5.7], [100.93, 5.7]); wall([100.93, 5.7], [81.8, 5.7], [81.8, 9.5], [100.07, 9.5]); wall([83.57, 9.5], [81.8, 9.5], [81.8, 10.43], [82.33, 10.43]); wall([81.8, 9.9], [73, 9.9], [73, 10.43], [81.8, 10.43]);
@@ -154,8 +155,7 @@ export function buildShip() {
     for (const x of [92.6, 94.2]) { k.cyl('light', P(x - .55, 9.35, s * 5.9), P(x + .55, 9.35, s * 5.9), .26, .26, 16); for (const e of [-.3, .3]) k.cyl('light', P(x + e, 8.7, s * 5.9), P(x + e, 9.35, s * 5.9), .06, .06, 6); } rail(k, [P(84.45, 8.72, 0), P(84.45, 8.72, s * 6.6)], 1.05, 3, 1.4); box(k, 'light', 98.6, 8.7, s * 5.7, 1.7, .75, 1.1, .12); }
   box(k, 'light', 93, 8.7, -1.6, 3.4, .3, 2.6, .05); box(k, 'light', 92.2, 9, -1.6, 1.5, 1, 2.2, .06); box(k, 'light', 93.4, 8.7, 3.2, 3.2, .22, 2.4, .05); box(k, 'light', 93.4, 8.92, 3.2, 1.5, .16, 1.4, .04); box(k, 'light', 95.8, 8.7, .1, .7, 1.25, 2.3, .04);
   // ---- close-in gun
-  { box(k, 'light', 98.2, 8.7, 0, 2.4, .5, 2.3, .15); const g = new Kit('phalanx', P(98.2, 9.2)); g.cyl('light', P(98.2, 9.2), P(98.2, 9.6), .85, .8, 32); for (const s of [1, -1]) g.loft('light', [P(98.9, 9.6, s * .55), P(97.2, 9.6, s * .55), P(97.2, 9.6, s * .85), P(98.9, 9.6, s * .85)], [P(98.4, 11.4, s * .55), P(97.4, 11.4, s * .55), P(97.4, 11.4, s * .8), P(98.4, 11.4, s * .8)]); g.lathe('white', 98.2, 0, [...cupola(.57, 11.5, 13.62), [.45, 11.35], [0, 11.35]], 40); for (const y of [11.75, 12.85]) g.cyl('light', P(98.2, y), P(98.2, y + .05), .585, .585, 40);
-    g.cyl('dark', P(97.8, 10.95), P(99.2, 10.95), .3, .24, 20); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.cyl('black', P(99.2, 10.95 + Math.sin(a) * .1, Math.cos(a) * .1), P(100.9, 10.95 + Math.sin(a) * .1, Math.cos(a) * .1), .035, .035, 8); } for (const x of [99.7, 100.3, 100.8]) g.cyl('black', P(x, 10.95), P(x + .07, 10.95), .16, .16, 18); g.cyl('light', P(98.7, 10.15, -.5), P(98.7, 10.15, .5), .42, .42, 28); g.cyl('light', P(98.75, 12.1, .7), P(99.05, 12.1, .7), .2, .22, 16); box(g, 'light', 98.4, 12.3, .72, .5, .5, .3); g.done(ship); }
+  N.phalanx(k, fino, N.frame(P(98.2, 8.7), Math.PI, .94));
 
   // ---- mast
   { const q = (y, xa, xf, w, c = .35) => [P(xa, y, -w), P(xf + c, y, -w), P(xf, y, -w + c), P(xf, y, w - c), P(xf + c, y, w), P(xa, y, w)], lv = [[10.6, 61.6, 45.1, 2.7, .9], [13.1, 60.6, 45.1, 2.4, .8], [15.65, 59.7, 45.6, 2, .7]].map(a => q(...a)), up = [[15.65, 59.3, 50.2, 1.85], [18.6, 58.1, 51.5, 1.58], [20.2, 58.2, 52.3, 1.45], [21.75, 58.7, 52.9, 1.42]].map(a => q(...a)); for (const L of [lv, up]) for (let i = 0; i < L.length - 1; i++) k.loft('light', L[i], L[i + 1], 0); k.poly('deck', q(15.67, 59.7, 45.6, 2, .7)); for (const y of [13.1, 15.62]) for (const s of [1, -1]) k.cyl('line', P(60 + (15.6 - y) * .3, y, s * (y > 14 ? 2.02 : 2.42)), P(47, y, s * (y > 14 ? 2.02 : 2.42)), .05, .05, 6);
@@ -181,9 +181,7 @@ export function buildShip() {
 
   // ---- foredeck: gun, windlass, bollards and chain
   deck(k, 'deck', range(1.2, 35.6, 50), dky, (x, y) => Math.max(.02, hz(x, y) - .03));
-  { const f = dky(22.2), hex = (r, y, w = r) => range(0, TAU, 8).slice(0, 8).map(a => P(22.2 + Math.cos(a + .393) * r, y, Math.sin(a + .393) * w)); k.loft('light', hex(1.75, f), hex(1.7, f + .35)); k.loft('light', hex(1.35, f + .35), hex(1.35, f + .75)); k.loft('light', hex(1.6, f + .75), hex(1.6, f + 1)); k.loft('dark', hex(1.2, f + 1), hex(1.2, 5));
-    const g = new Kit('canon', P(22.2, 5)), L = (h, y) => outline(h, y), lv = [L([[24.4, .75], [23.9, 1.2], [21.1, 1.25], [20.2, .62]], 4.95), L([[24.35, .95], [23.7, 1.55], [21.2, 1.55], [19.95, .75]], 5.75), L([[23.7, .7], [23.2, .98], [21.6, .95], [20.9, .5]], 8.15)]; g.loft('grey', lv[0], lv[1], 2); g.loft('grey', lv[1], lv[2], 1); g.pane('panel', [P(23.7, 5.75, 1.55), P(21.2, 5.75, 1.55), P(21.6, 8.15, .95), P(23.2, 8.15, .98)], .25, .6, .05, .62, .03); g.loft('black', [P(20.12, 5.9, -.2), P(20.12, 5.9, .2), P(20.8, 7.9, .2), P(20.8, 7.9, -.2)], [P(20.02, 5.9, -.2), P(20.02, 5.9, .2), P(20.7, 7.9, .2), P(20.7, 7.9, -.2)]);
-    const a = P(20.9, 7), d = P(14.1, 8.72).sub(a).normalize(), at = t => a.clone().addScaledVector(d, t * S); g.cyl('grey', at(-.3), at(1.1), .3, .24, 24); g.cyl('light', at(1.1), at(2.9), .17, .14, 20); g.cyl('light', at(2.9), at(6.9), .125, .1, 20); g.cyl('dark', at(6.9), at(7.02), .1, .1, 18); g.done(ship);
+  { N.gun127(k, fino, N.frame(P(21.8, dky(21.8) + .06), 0, 1), .07, .56);
     for (const s of [1, -1]) { for (const x of [4.6, 7.6, 12.8, 17]) { const z = s * (hz(x, dky(x)) - .95), y = dky(x); if (Math.abs(z) < .4) continue; box(k, 'chain', x, y, z, 1, .08, .42); for (const e of [-.28, .28]) { k.cyl('chain', P(x + e, y, z), P(x + e, y + .5, z), .13, .13, 14); k.cyl('chain', P(x + e, y + .5, z), P(x + e, y + .58, z), .19, .19, 14); } } const y = dky(13), z = s * .95; k.cyl('chain', P(14.3, y + .42, z + s * .25), P(12.9, y + .42, z + s * .25), .42, .42, 20); k.ball('chain', P(14.3, y + .42, z + s * .25), .42); k.ball('chain', P(12.9, y + .42, z + s * .25), .42); k.cyl('chain', P(9.6, dky(9.4) + .25, z), P(8.5, dky(8.5) + .25, z), .34, .3, 18); k.ball('chain', P(8.5, dky(8.5) + .25, z), .3); for (let x = 9.6; x < 14.6; x += .27) k.ball('chain', P(x, dky(x) + .2, z * lerp(1, .5, (x - 9.6) / 5)), .1, .8, 1.5, .8); k.cyl('light', P(16.6, dky(16.6), s * 4.6), P(16.6, dky(16.6) + .8, s * 4.6), .3, .3, 20); k.cyl('orange', P(9.5, dky(9.5) + .72, s * (hz(9.5, dky(9.5) + .72) - .28)), P(9.5, dky(9.5) + .72, s * (hz(9.5, dky(9.5) + .72) - .36)), .36, .36, 24); }
     box(k, 'chain', 15, dky(15), 0, .9, .95, .8, .08); for (const [x, z] of [[6.6, 0], [17.4, -1.9], [17.6, 1.7]]) box(k, 'chain', x, dky(x), z, .8, .1, .75, .06); }
   // anchors in their pockets
@@ -210,5 +208,5 @@ export function buildShip() {
     g.strokeStyle = g.fillStyle = '#eef0ee'; g.lineWidth = 19; const ln = (...p) => { g.beginPath(); p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...U(...q))); g.stroke(); }; ln([120.6, -7], [120.6, 7]); ln([104.6, -6.9], [104.6, 6.9]); ln([108.4, -7], [108.4, 7]); ln([102, .4], [110.4, .4]); g.setLineDash([]); g.beginPath(); g.ellipse(...U(113.3, .4), 2.75 * sx, 2.75 * sz, 0, 0, 7); g.stroke(); for (let i = 0; i < 27; i++) { const [x, y] = U(114.4, -6.8 + i * .52); g.fillRect(x - 16, y - 3, 32, 7); g.fillRect(x - 16, y - 13, 7, 27); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 16; const v = [], uv = [], ix = [], xs = range(101.3, 121.98, 24); xs.forEach((x, i) => { const w = knz(x) - .02; for (const z of [-w, w]) { const p = P(x, kny(x) + .01, z); v.push(p.x, p.y, p.z); uv.push((x - x0) / l, 1 - (z + 8) / 16); } if (i < 24) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
     const ge = new T.BufferGeometry(); ge.setAttribute('position', new T.Float32BufferAttribute(v, 3)); ge.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); ge.setIndex(ix); ge.computeVertexNormals(); const m = new T.Mesh(ge, new T.MeshStandardMaterial({ map: t, roughness: .92, side: T.DoubleSide })); m.receiveShadow = true; m.userData.m = 'deck'; ship.add(m); }
-  return { group: ship, spin, edges: creaseLines(ship) };
+  const edges = creaseLines(ship); fino.done(ship); return { group: ship, spin, edges };
 }
