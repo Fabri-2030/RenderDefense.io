@@ -13,7 +13,7 @@ export const PLATING = HEAD + `
  float run=smoothstep(.55,.9,vn(vec2(q.x*2.7,q.y*.13)))*smoothstep(.38,.75,vn(q*vec2(.21,.12)+9.))*(1.-up);
  float cx=q.x/1.35,ci=floor(cx),y0=(row+1.)*2.1,r1=h21(vec2(ci,row+5.)),r2=h21(vec2(ci+9.,row));
  float wob=(vn(vec2(q.y*3.,ci))-.5)*.05,rx=abs(fract(cx)-.2-.6*r2)*1.35+wob,ry=y0-q.y;
- float rust=step(.86,r1)*(1.-smoothstep(.012+.03*r2,.05+.06*r2,rx))*(1.-smoothstep(.1,.35+1.1*r2,ry))*smoothstep(.25,.7,vn(q*vec2(17.,5.))+.25)*(1.-up)*(1.-smoothstep(.04,.2,px));
+ float rust=step(.86,r1)*smoothstep(.9,1.3,vP.y)*(1.-smoothstep(.012+.03*r2,.05+.06*r2,rx))*(1.-smoothstep(.1,.35+1.1*r2,ry))*smoothstep(.25,.7,vn(q*vec2(17.,5.))+.25)*(1.-up)*(1.-smoothstep(.04,.2,px));
  float wet=(1.-smoothstep(.3,1.1+.9*vn(vec2(q.x*.8,2.)),vP.y))*step(-.4,vP.y)*(1.-up);
  diffuseColor.rgb*=.9+.13*big+.07*mid+(fine-.5)*.09*nr+(h21(id)-.5)*.055;
  diffuseColor.rgb*=(1.-.16*run)*(1.-.17*line)*(1.-.22*wet);
@@ -35,3 +35,7 @@ export const FITTING = HEAD + `
  diffuseColor.rgb*=.92+.12*mid+(fine-.5)*.09*nr;diffuseColor.rgb*=1.-.15*run*md;
  roughnessFactor=clamp(roughnessFactor+(mid-.5)*.2+(fine-.5)*.1*nr,.05,1.);
  bmp=(fine-.5)*.0014*nr;`;
+// Woven safety net.
+export const MESH = `
+ vec3 an=abs(normalize(cross(dFdx(vP),dFdy(vP))));vec2 q=an.x>.7?vP.zy:(an.y>.7?vP.xz:vP.xy);vec2 g=q/.16,fw=max(fwidth(g),vec2(1e-4)),e=abs(fract(g-.5)-.5);
+ vec2 l=1.-smoothstep(vec2(.11),vec2(.11)+fw,e);float ln=max(l.x,l.y);diffuseColor.a*=mix(ln,.36,smoothstep(.35,1.,max(fw.x,fw.y)));`;

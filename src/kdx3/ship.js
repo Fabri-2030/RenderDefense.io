@@ -2,15 +2,12 @@
 // x = metres aft of the bow tip, y = height above the top of the black band, z = half-breadth (+ = starboard).
 import * as T from 'three';
 import { lerp, clamp, smooth, curve, interp, patched, std, makeKit, makeFine, creaseLines } from '../comun/kit.js';
-import { PLATING, NONSKID, FITTING } from '../comun/acero.js';
+import { PLATING, NONSKID, FITTING, MESH } from '../comun/acero.js';
 import { makeParts } from '../comun/piezas.js';
 export const S = .9, X0 = 84.6, DRAFT = .3;
 export const P = (x, y, z = 0) => new T.Vector3((X0 - x) * S, (y + DRAFT) * S, z * S);
 const V = (...a) => new T.Vector3(...a), TAU = Math.PI * 2, range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n)), up = h => V(0, h * S, 0);
 
-const MESH = `
- vec3 an=abs(normalize(cross(dFdx(vP),dFdy(vP))));vec2 q=an.x>.7?vP.zy:(an.y>.7?vP.xz:vP.xy);vec2 g=q/.16,fw=max(fwidth(g),vec2(1e-4)),e=abs(fract(g-.5)-.5);
- vec2 l=1.-smoothstep(vec2(.11),vec2(.11)+fw,e);float ln=max(l.x,l.y);diffuseColor.a*=mix(ln,.36,smoothstep(.35,1.,max(fw.x,fw.y)));`;
 export const mats = {
   grey: patched(std(0x7b838d, .6, .06), PLATING), deck: patched(std(0x57575a, .9), NONSKID), red: patched(std(0x8c1c1a, .66), PLATING), boot: patched(std(0x161718, .6), PLATING),
   light: patched(std(0x8d959e, .55, .1), FITTING), rail: std(0x8d959e, .55, .1), panel: patched(std(0x868e98, .68, .05), FITTING), spy: std(0x9aa1a8, .5, .05), line: std(0x4a4e53, .8), glass: std(0x04060a, .07, .3), dark: patched(std(0x282b2e, .55, .35), FITTING), black: std(0x0c0c0d, .6), brass: std(0xb0833c, .32, .85), white: patched(std(0xe4e6e2, .34), FITTING), soot: patched(std(0x121213, .85), FITTING), chain: patched(std(0x26251f, .7, .3), FITTING), alert: std(0xa82a1f, .6),

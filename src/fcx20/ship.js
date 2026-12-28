@@ -1,8 +1,9 @@
 // Geometry is written in the pixel coordinates of the side-view plan:
 // X = plan x (bow at 1574), Y = plan y (down), Z = half-breadth (+ = starboard).
 import * as T from 'three';
-import { lerp, clamp, interp, patched, std, makeKit, creaseLines } from '../comun/kit.js';
-import { STEEL } from '../comun/barco.js';
+import { lerp, clamp, interp, patched, std, makeKit, makeFine, creaseLines } from '../comun/kit.js';
+import { PLATING, NONSKID, FITTING, MESH } from '../comun/acero.js';
+import { makeParts } from '../comun/piezas.js';
 export const S = 0.1;
 export const P = (X, Y, Z = 0) => new T.Vector3((X - 820) * S, (520 - Y) * S, Z * S);
 
@@ -13,23 +14,35 @@ const HELI = `
  diffuseColor.rgb=mix(vec3(.21,.22,.26),vec3(.085,.09,.105),c);
  bool gl=(h.x>247.&&h.x<270.&&h.y>411.+(h.x-247.)*.02&&h.y<416.+(h.x-247.)*.5&&h.y<425.&&(h.x<257.5||h.x>259.));
  gl=gl||(h.y>415.5&&h.y<425.&&((h.x>196.&&h.x<204.)||(h.x>217.&&h.x<224.)));
+ float px=max(length(dFdx(vP)),length(dFdy(vP)));float nr=1.-smoothstep(.008,.035,px);
+ float sx=6.5-abs(fract(h.x/13.)-.5)*13.,sy=min(abs(h.y-428.),abs(h.y-407.));vec2 dd=abs(h-vec2(212.,422.))-vec2(19.,13.);float dr=abs(max(dd.x,dd.y));float ds=min(min(sx,sy),dr)*.1;
+ float sl=1.-smoothstep(.008,.008+max(.012,px*1.2),ds);float rv=length(vec2(abs(ds-.05),(fract((sx<sy?h.y:h.x)/1.1)-.5)*.11));
+ if(!gl){diffuseColor.rgb*=1.-.45*sl;diffuseColor.rgb*=.93+.14*vn(h*.35);bmp=(-.004*sl+.0025*(1.-smoothstep(.01,.018,rv)))*nr;}
  if(gl){diffuseColor.rgb=vec3(.006,.014,.018);roughnessFactor=.06;}`;
-mats.grey = patched(std(0x7b8286, .55, .12), STEEL);
-mats.deck = patched(std(0x71777a, .8, .05), STEEL);
+mats.grey = patched(std(0x7b8286, .55, .12), PLATING);
+mats.deck = patched(std(0x6b7073, .86, .03), NONSKID);
 mats.black = std(0x0c0d0e, .6);
-mats.boot = patched(std(0x222526, .55), STEEL);
-mats.red = patched(std(0x641818, .62), STEEL);
+mats.boot = patched(std(0x222526, .55), PLATING);
+mats.red = patched(std(0x641818, .62), PLATING);
 mats.glass = std(0x04080a, .06, .3);
-mats.dark = std(0x24272a, .5, .4);
+mats.dark = patched(std(0x24272a, .5, .4), FITTING);
 mats.brass = std(0xb08d3c, .32, .85);
 mats.gold = std(0xc09a55, .45, .5);
 mats.heli = patched(std(0xffffff, .38, .2), HELI);
 mats.rotor = std(0x1b1d20, .55, .1);
-mats.light = std(0x8f9598, .5, .1);
-mats.net = std(0xaab3b8, .8, 0, { transparent: true, opacity: .16, depthWrite: false });
+mats.light = patched(std(0x8f9598, .5, .1), FITTING);
+mats.panel = patched(std(0x878d91, .66, .05), FITTING);
+mats.white = patched(std(0xe4e6e2, .34), FITTING);
+mats.chain = patched(std(0x26251f, .7, .3), FITTING);
+mats.rail = std(0x8f9598, .55, .1);
+mats.spy = std(0x9aa1a5, .5, .05);
+mats.alert = std(0xa82a1f, .6);
+mats.net = patched(std(0x50565a, .8, 0, { transparent: true, depthWrite: false }), MESH);
 mats.line = std(0x43484b, .8);
 
 const Kit = makeKit(P, S, mats);
+// the shared parts are drawn straight in metres (one scene unit)
+const Kit1 = makeKit(P, 1, mats), Fine = makeFine(Kit1), N = makeParts(1), fr = (x, y, z = 0, yaw = 0, s = 1) => N.frame(P(x, y, z), yaw, s), V = (...a) => new T.Vector3(...a);
 
 // ---- hull lines -------------------------------------------------------
 const TOP = [[69, 446], [436, 446], [452, 346], [836, 346], [841, 362], [1152, 362], [1168, 387], [1252, 387], [1266, 405], [1435, 405], [1525, 413], [1574, 429]];
@@ -77,11 +90,14 @@ const sideLine = (k, x0, y0, x1, y1, w = .7) => { for (const s of [1, -1]) { con
 
 function decoy(k, X, Y, Z, s, dir = 1) {
   k.loft('grey', [P(X - 7, Y, Z - 5), P(X + 8, Y, Z - 5), P(X + 8, Y, Z + 5), P(X - 7, Y, Z + 5)], [P(X - 5, Y - 7, Z - 4), P(X + 7, Y - 13, Z - 4), P(X + 7, Y - 13, Z + 4), P(X - 5, Y - 7, Z + 4)]);
-  for (let i = 0; i < 7; i++) for (const r of [-2.4, 2.4]) { const a = (i - 3) * .09; const b = P(X - 6 + i * 2, Y - 8 - i * .7, Z + r); k.cyl('light', b, b.clone().add(new T.Vector3(a * dir, 1, s * .35).normalize().multiplyScalar(1.35)), .85, .85, 8); }
+  for (let i = 0; i < 7; i++) for (const r of [-2.4, 2.4]) { const a = (i - 3) * .09; const b = P(X - 6 + i * 2, Y - 8 - i * .7, Z + r); k.cyl('light', b, b.clone().add(new T.Vector3(a * dir, 1, s * .35).normalize().multiplyScalar(1.35)), .85, .85, 16); const e = b.clone().add(V(a * dir, 1, s * .35).normalize().multiplyScalar(1.35)), n = e.clone().sub(b).normalize(); k.cyl('light', e.clone().addScaledVector(n, -.16), e, 1, 1, 16); k.cyl('black', e, e.clone().addScaledVector(n, .012), .72, .72, 14); }
 }
 
 export function buildShip() {
-  const ship = new T.Group(), k = new Kit('casco'), spin = [];
+  const ship = new T.Group(), k = new Kit('casco'), q1 = new Kit1('piezas'), fino = new Fine(), spin = [], AFT = V(-1, 0, 0), FWD = V(1, 0, 0);
+  const win = (q, u0, u1, v0, v1, off) => N.window(q1, fino, q, u0, u1, v0, v1, off), pan = (...a) => N.accessPanel(q1, fino, ...a), side = s => s > 0 ? 0 : Math.PI;
+  const louvre = (q4, u0, u1, v0, v1) => { const q = q1.pane('line', q4, u0, u1, v0, v1, .03); for (let i = 0; i < 4; i++) q1.cyl('light', q[i], q[(i + 1) % 4], .05, .05, 6, false); for (let i = 1; i < 9; i++) q1.cyl('panel', q[0].clone().lerp(q[3], i / 9), q[1].clone().lerp(q[2], i / 9), .055, .055, 5, false); };
+  const steps = (W, x, y0, y1) => { for (let y = y0; y < y1; y += .3) N.pipe(fino, 'rail', W, [[x, 0, y], [x, .15, y], [x + .42, .15, y], [x + .42, 0, y]], .018, 5); };
   hull(k);
   // ---- decks & hangar block
   k.quad('grey', P(436, 446, -sideZ(436, 446)), P(436, 446, sideZ(436, 446)), P(452, 346, sideZ(452, 346)), P(452, 346, -sideZ(452, 346)));
@@ -90,9 +106,11 @@ export function buildShip() {
   const dz = z => (z + 88) / 176;
   k.pane('light', HF, dz(-47), dz(47), 0, .84, .05); k.pane('grey', HF, dz(-45), dz(45), 0, .825, .09);
   for (let i = 1; i < 5; i++) k.pane('line', HF, dz(-45), dz(45), i * .165, i * .165 + .004, .11);
-  for (const [a, b] of [[-73, -64], [-62, -53]]) k.pane('glass', HF, dz(a), dz(b), .74, .88, .08);
+  for (const [a, b] of [[-73, -64], [-62, -53]]) win(HF, dz(a), dz(b), .74, .88, .08);
   for (const z of [58, 64]) k.cyl('light', P(436, 446, z), P(451, 352, z * .97), .5, .5, 6); for (let i = 1; i < 18; i++) { const t = i / 18; k.cyl('light', P(435.6 + 15 * t, 446 - 94 * t, 58), P(435.6 + 15 * t, 446 - 94 * t, 63.6), .4, .4, 5); }
+  { const W = N.onWall(HF[0], HF[1], HF[3], AFT); N.door(q1, fino, W, 17.9); N.reel(q1, fino, W, 3.2, 1.4); N.dress(q1, fino, W, 9, { span: [.95, 18.8], lo: .1, hi: 3.4, keep: [[2.7, 3.7], [4.7, 19.6]] }); for (const x of [6.6, 9.9, 13.2]) N.flood(q1, W, x, 8.95); for (const e of [5.12, 14.68]) N.pipe(fino, 'light', W, [[e, .1, .1], [e + (e < 9 ? .02 : -.02), .1, 8.3]], .06, 8); for (let i = 1; i < 6; i++) for (const x of [5.8, 8.2, 11.6, 14]) N.bx(fino, 'dark', W, x - .12, x + .12, .08, .16, i * 1.65 - .14, i * 1.65 - .02, .01); }
   deck(k, 'deck', 452, 836);
+  for (const s of [1, -1]) { for (const x of [540, 556]) N.raft(q1, fino, fr(x, 346, s * 62)); N.locker(q1, fino, fr(478, 346, s * 56, side(s)), 1.5, 1, 1); N.hatch(q1, fino, fr(536, 346, s * 28)); N.vent(q1, fino, fr(612, 346, s * 46), 1.1); N.vent(q1, fino, fr(464, 346, s * 60), 1); N.locker(q1, fino, fr(752, 346, s * 68, side(s)), 1.3, .9, .8); }
   const wr = 75; k.quad('grey', P(836, 346, -sideZ(836, 346)), P(836, 346, sideZ(836, 346)), P(838, 388, 86), P(838, 388, -86));
   deck(k, 'deck', 838, 968, () => 388); deck(k, 'deck', 962, 1152, () => 362.4);
   for (const s of [1, -1]) { k.grid('grey', [841, 880, 920, 963].map(x => [P(x, 362, s * (sideZ(x, 362) - 2)), P(x, 388, s * (sideZ(x, 362) - 2))])); k.grid('grey', [841, 880, 920, 963].map(x => [P(x, 362, s * sideZ(x, 362)), P(x, 362, s * (sideZ(x, 362) - 2))])); }
@@ -106,6 +124,8 @@ export function buildShip() {
   { const pr = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + .196, c = Math.cos(a), q = Math.sin(a); pr.push([Math.sign(c) * Math.abs(c) ** .6 * 12.2, Math.sign(q) * Math.abs(q) ** .6 * 11.3]); }
     k.loft('grey', pr.map(([z, y]) => P(462.5, 289 + y, z)), pr.map(([z, y]) => P(510.5, 289 + y, z)));
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (const x of [510.8]) k.cyl('dark', P(x - .2, 281.5 + a * 7.3, -7.5 + b * 7.5), P(x + .2, 281.5 + a * 7.3, -7.5 + b * 7.5), 2.7, 2.7, 14); }
+  { const F = fr(487, 324); N.bolts(fino, F, [0, 0, 0], 1.32, 20, .035, .05); N.turn(q1, 'light', F, 0, 0, [[1.5, -.02], [1.5, .1], [1.25, .14]], 40); for (const s of [1, -1]) { N.cy(q1, 'light', F, [-.05, 3.4, s * 1.6], [-.05, 3.4, s * 1.85], .42, .38, 26); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; N.dot(fino, 'panel', F(-.05 + Math.cos(a) * .32, 3.4 + Math.sin(a) * .32, s * 1.84), .03, 6); } N.pipe(fino, 'dark', F, [[-.8, .2, s * 1.1], [-1, 1.4, s * 1.45], [-.6, 2.6, s * 1.4]], .045, 7); }
+    const G = fr(510.5, 289); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const u = .75 - a * .73, z = -.75 + b * .75; N.cy(q1, 'light', G, [0, u, z], [.09, u, z], .33, .31, 20); N.cy(q1, 'black', G, [.09, u, z], [.1, u, z], .25, .25, 18); } N.bx(q1, 'light', G, -3, -1.2, 1.1, 1.5, -.35, .35, .05); N.cy(fino, 'glass', G, [-1.2, 1.3, 0], [-1.18, 1.3, 0], .13, .13, 16); }
   decoy(k, 587, 346, 62, 1); decoy(k, 587, 346, -58, -1);
   k.cyl('light', P(616, 346, -66), P(613, 191, -70), 1, .3, 8); k.ball('light', P(613, 191, -70), .8);
   // ---- aft deckhouse + small mast
@@ -118,7 +138,10 @@ export function buildShip() {
     k.loft('grey', [P(668, 330, s * 36), P(690, 330, s * 38), P(690, 304, s * 33), P(664, 304, s * 32)], [P(674, 306, s * 50), P(682, 306, s * 50), P(684, 303.5, s * 54), P(667, 303.5, s * 54)]);
     k.lathe('light', 675.5, s * 46, [[0, 282], [3.5, 282.6], [6.6, 285], [8.7, 288.5], [9.5, 293], [9.2, 298], [8.4, 303.5]], 40);
   }
+  for (const s of [1, -1]) { const W = N.onWall(P(635, 346, s * 37), P(716, 346, s * 48), P(641, 304, s * 31), V(0, 0, s)); N.door(q1, fino, W, 1.6); N.dress(q1, fino, W, 60 + s, { span: [.75, 7.9], keep: [[1, 2.2], [2.7, 5.8]] }); }
+  { const W = N.onWall(P(635, 346, -37), P(635, 346, 37), P(641, 304, -31), AFT); N.door(q1, fino, W, 3.7); N.reel(q1, fino, W, 1.9, 1.3); N.dress(q1, fino, W, 65, { span: [.8, 6.6], keep: [[1.4, 2.4], [3.1, 4.3]] }); }
   // ---- funnel
+  for (const s of [1, -1]) { const q = [P(709, 346, s * 57), P(837, 346, s * 54), P(813.5, 271, s * 32), P(715, 271, s * 40)], W = N.onWall(q[0], q[1], q[3], V(0, 0, s)); for (const u of [.1, .34]) for (const v of [.46, .7]) louvre(q, u, u + .2, v, v + .2); N.door(q1, fino, W, 2.4); steps(W, .95, .4, 7); N.dress(q1, fino, W, 70 + s, { span: [.5, 11.6], hi: 3.1, keep: [[.7, 1.6], [1.8, 3]] }); pan(q, .62, .7, .74, .9); }
   k.sym('grey', [[709, 57], [837, 54]], 346, [[715, 40], [813.5, 32]], 271);
   { const b = [P(715, 271, 40), P(813.5, 271, 32), P(813.5, 271, -32), P(715, 271, -40)], t = [P(713, 259, 39), P(812, 270, 32), P(812, 270, -32), P(713, 259, -39)]; k.loft('black', b, t);
     const y = x => 259 + (x - 713) / 9; k.quad('grey', P(724, y(724) - .25, 27), P(811, y(811) - .25, 30), P(811, y(811) - .25, -30), P(724, y(724) - .25, -27));
@@ -131,34 +154,32 @@ export function buildShip() {
     const pl = [[775, 78], [776, 101], [786, 106], [836, 106], [838, 78]].map(([x, z]) => [x, z * s]);
     k.loft('grey', pl.map(([x, z]) => P(x, 353, z)), pl.map(([x, z]) => P(x, 350.5, z)));
     k.loft('grey', [P(812, 393, s * 90), P(838, 393, s * 90), P(838, 353, s * 81), P(776, 353, s * 80)], [P(814, 385, s * 93), P(837, 385, s * 93), P(836, 353, s * 105), P(786, 353, s * 105)]);
-    for (const h of [335, 343]) for (let i = 0; i < 4; i++) k.cyl('light', P(pl[i][0], h, pl[i][1]), P(pl[i + 1][0], h, pl[i + 1][1]), .5, .5, 6);
-    for (const [x, z] of [...pl, [803, 106 * s], [820, 106 * s]]) k.cyl('light', P(x, 351, z), P(x, 335, z), .5, .5, 6);
+    N.rail(q1, fino, pl.map(([x, z]) => P(x, 350.5, z)), 1.15, 3, 1.1);
     k.cyl('grey', P(804, 351, s * 91), P(804, 345, s * 91), 9, 7); k.loft('light', [P(791, 345, s * 80), P(817, 345, s * 80), P(817, 345, s * 101), P(791, 345, s * 101)], [P(796, 319, s * 82), P(812, 319, s * 82), P(810, 325, s * 97), P(798, 325, s * 97)]);
-    k.cyl('dark', P(804, 332, s * 97), P(804, 331, s * 119), 1.4, 1); k.ball('light', P(795, 316, s * 84), 2.6);
+    { const G = N.sub(fr(804, 331.6, s * 95.5, s * Math.PI / 2), 0, 0, 0, .04); N.turnX(q1, 'dark', G, [[.2, 0], [.2, .35], [.13, .45]], 20); N.turnX(q1, 'black', G, [[.1, .4], [.085, .5], [.07, 2.3], [.1, 2.33], [.1, 2.6], [.05, 2.62]], 18); for (let i = 0; i < 7; i++) N.turnX(fino, 'black', G, [[.075, .6 + i * .11], [.105, .63 + i * .11], [.075, .66 + i * .11]], 14);
+      const F = fr(804, 351, s * 91, s * Math.PI / 2); N.bolts(fino, F, [0, 0, 0], .82, 16, .03, .06); N.bx(q1, 'light', F, -.45, .1, 3.15, 3.65, -.5, .1, .05); for (const [z, a] of [[-.33, .1], [-.07, .08]]) N.cy(fino, 'glass', F, [.1, 3.4, z], [.12, 3.4, z], a, a, 16); }
   }
   // ---- inclined canister racks, one facing each side
-  for (const [x0, x1, s] of [[870, 887, 1], [907, 923, -1]]) for (const x of [x0, x1]) for (const l of [0, 1]) {
-    const e = .5, d = P(820, 520 - Math.sin(e) * 100, s * Math.cos(e) * 100).multiplyScalar(.1).normalize(), a = P(x, 379 - l * 13.6, -s * (32 + l * 6)), at = t => a.clone().addScaledVector(d, t);
-    k.cyl('grey', a, at(7.8), 5.6, 5.6, 24); for (const t of [.1, 2.1, 4.2, 6.3, 7.5]) k.cyl('light', at(t), at(t + .32), 6.7, 6.7, 24); k.cyl('dark', at(7.82), at(7.86), 4.6, 4.6, 24);
-  }
-  for (const [x0, x1, s] of [[864, 893, 1], [901, 929, -1]]) { for (const x of [x0, x1]) { k.cyl('dark', P(x, 388, s * 26), P(x, 344, s * 24), 1.3, 1.3, 8); k.cyl('dark', P(x, 388, -s * 14), P(x, 368, -s * 12), 1.3, 1.3, 8); k.cyl('dark', P(x, 388, -s * 12), P(x, 350, s * 24), 1, 1, 8); } k.cyl('dark', P(x0, 348, s * 24), P(x1, 348, s * 24), 1.3, 1.3, 8); }
+  for (const [x, s] of [[879, 1], [916, -1]]) N.canisters(q1, fino, fr(x, 388, 0, s * Math.PI / 2, 1.38), { len: 5.6, up: .5 });
+  { const A = N.onWall(P(838, 388, -84), P(838, 388, 84), P(836, 346, -84), FWD), B = N.onWall(P(963, 388, -78), P(963, 388, 78), P(964, 343, -78), AFT); for (const x of [2, 14.8]) N.door(q1, fino, A, x); N.reel(q1, fino, A, 4, 1.3); N.dress(q1, fino, A, 81, { span: [1.1, 15.7], keep: [[1.4, 2.6], [3.5, 4.5], [14.2, 15.4]] }); for (const x of [2.2, 13.4]) N.door(q1, fino, B, x); N.reel(q1, fino, B, 11.6, 1.3); N.dress(q1, fino, B, 83, { span: [1.3, 14.3], hi: 4.1, keep: [[1.6, 2.8], [11.1, 12.1], [12.8, 14]] }); for (const x of [4.6, 11]) N.flood(q1, B, x, 4.1);
+    for (const s of [1, -1]) { N.locker(q1, fino, fr(950, 388, s * 60, side(s)), 1.3, .9, .9); N.hatch(q1, fino, fr(852, 388, s * 62)); } }
   // ---- bridge block
   k.sym('grey', [[963, 78], [1150, 78], [1169, 52]], 388, [[964, 67], [1122, 75], [1142, 33]], 343);
-  { const b = [[964, 67], [1115, 75], [1141, 33]], t = [[968, 66], [1120, 76], [1150, 35]]; k.sym('grey', b, 343, t, 318);
+  { const b = [[964, 67], [1115, 75], [1141, 33]], t = [[968, 66], [1120, 76], [1145.4, 35]]; k.sym('grey', b, 343, t, 318);
     for (const s of [1, -1]) {
-      const sd = [P(964, 343, s * 67), P(1115, 343, s * 75), P(1120, 318, s * 76), P(968, 318, s * 66)], an = [P(1115, 343, s * 75), P(1141, 343, s * 33), P(1150, 318, s * 35), P(1120, 318, s * 76)];
-      const ux = x => (x - 966) / 151; k.pane('glass', sd, ux(1072), ux(1085), .24, .78); k.pane('glass', sd, ux(1088.5), ux(1101), .24, .78); k.pane('glass', sd, ux(1104), ux(1117), .24, .78, .03, .035);
-      k.pane('glass', an, .08, .47, .24, .78); k.pane('glass', an, .54, .93, .24, .78);
-      k.pane('line', sd, ux(1030), ux(1031), .02, .8); k.pane('line', sd, ux(1043), ux(1044), .02, .8); k.pane('line', sd, ux(1030), ux(1044), .79, .81);
+      const sd = [P(964, 343, s * 67), P(1115, 343, s * 75), P(1120, 318, s * 76), P(968, 318, s * 66)], an = [P(1115, 343, s * 75), P(1141, 343, s * 33), P(1145.4, 318, s * 35), P(1120, 318, s * 76)];
+      const ux = x => (x - 966) / 151; win(sd, ux(1072), ux(1085), .24, .78); win(sd, ux(1088.5), ux(1101), .24, .78); win(sd, ux(1104), ux(1117), .24, .78);
+      win(an, .08, .47, .24, .78); win(an, .54, .93, .24, .78);
+      { const W = N.onWall(sd[0], sd[1], sd[3], V(0, 0, s)); N.door(q1, fino, W, 7.3, .12); N.dress(q1, fino, W, 90 + s, { hi: 2.35, keep: [[4, 5.1], [6.7, 15.4]] }); }
       for (const x of [1007, 1013]) k.cyl('light', P(x, 343, s * 70.5), P(x, 318, s * 70), .45, .45, 6); for (let i = 1; i < 7; i++) k.cyl('light', P(1007, 343 - i * 3.6, s * 70.5), P(1013, 343 - i * 3.6, s * 70.5), .4, .4, 5);
       // bridge wings
       const o = [[963, 80], [963, 102], [1120, 104], [1146, 72]].map(([x, z]) => [x, z * s]), low = [[966, 80], [967, 95], [1120, 97], [1146, 72]].map(([x, z]) => [x, z * s]);
       k.poly('deck', low.map(([x, z]) => P(x, 359, z))); k.poly('grey', low.map(([x, z]) => P(x, 363, z)));
       for (let i = 0; i < 3; i++) { const q = [P(low[i][0], 363, low[i][1]), P(low[i + 1][0], 363, low[i + 1][1]), P(o[i + 1][0], 343, o[i + 1][1]), P(o[i][0], 343, o[i][1])]; k.quad('grey', ...q); k.cyl('light', q[3], q[2], .8, .8, 6); }
       k.quad('grey', P(963, 363, s * 60), P(963, 343, s * 60), P(963, 343, s * 81), P(966, 363, s * 81));
-      decoy(k, 1022, 318, s * 52, s); k.cyl('light', P(1068, 318, s * 44), P(1068, 230, s * 46), .8, .25, 8);
+      decoy(k, 1022, 318, s * 52, s); k.cyl('light', P(1068, 318, s * 44), P(1068, 230, s * 46), .8, .25, 8); N.turn(q1, 'light', fr(1068, 318, s * 44), 0, 0, [[.26, 0], [.26, .06], [.16, .1], [.14, .5], [.2, .52], [.2, .6], [.1, .64]], 20); { const W = N.onWall(P(1010, 318, s * 42), P(1108, 318, s * 38), P(1010, 298, s * 32), V(0, 0, s)); N.dress(q1, fino, W, 95 + s, { span: [.2, 8.7] }); } N.hatch(q1, fino, fr(988, 318, s * 48), 1, .9); N.locker(q1, fino, fr(1050, 318, s * 58, side(s)), 1.1, .8, .7);
     }
-    const fr = [P(1141, 343, -33), P(1141, 343, 33), P(1150, 318, 35), P(1150, 318, -35)]; for (let i = 0; i < 4; i++) k.pane('glass', fr, .03 + i * .245, .03 + i * .245 + .21, .24, .78);
+    const front = [P(1141, 343, -33), P(1141, 343, 33), P(1145.4, 318, 35), P(1145.4, 318, -35)]; for (let i = 0; i < 4; i++) win(front, .03 + i * .245, .03 + i * .245 + .21, .24, .78);
   }
   k.sym('grey', [[1010, 42], [1108, 38], [1122, 22]], 318, [[1010, 32], [1098, 28], [1107, 16]], 298); k.sym('grey', [[1010, 32], [1066, 24]], 298, [[1010, 26], [1051, 18]], 278);
   // ---- integrated mast
@@ -167,6 +188,7 @@ export function buildShip() {
     k.loft('grey', oct(21, 228), oct(42, 217)); k.loft('grey', oct(42, 217), oct(39.5, 207)); }
   k.lathe('light', 998.5, 0, [[34, 207], [34, 204.5]]); k.lathe('light', 998.5, 0, [[33.4, 204.5], [9.5, 157.5]]); k.lathe('line', 998.5, 0, [[9.8, 158], [9.6, 156.8]]); k.lathe('light', 998.5, 0, [[9.3, 156.8], [5.2, 147.5], [0, 147]]); k.lathe('line', 998.5, 0, [[34.3, 205], [33.9, 204.2]]);
   k.cyl('light', P(998, 148), P(998, 128), 1.4); k.ball('light', P(998, 137), 2.5); k.cyl('light', P(998, 129), P(998, 119), 2.9);
+  { const W = N.onWall(P(964, 343, -38), P(964, 343, 38), P(980, 228, -17), AFT); steps(W, 4.75, 2.7, 11.3); N.pipe(fino, 'light', W, [[2.6, .06, 2.7], [2.75, .06, 11]], .035); N.pipe(fino, 'dark', W, [[2.75, .06, 2.7], [2.87, .06, 11]], .03); N.bolts(fino, fr(998.5, 204.6), [0, 0, 0], 3.36, 48, .025, .035, 'panel'); N.bolts(fino, fr(998.5, 158), [0, 0, 0], 1.0, 20, .02, .03, 'panel'); for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * Math.PI * 2, at = (r, y) => P(998.5 + Math.cos(a) * r, y, Math.sin(a) * r); fino.cyl('line', at(33.5, 204.4), at(9.6, 157.7), .012, .012, 4, false); for (const [r, y] of [[31.5, 222.7], [40.8, 212]]) N.dot(fino, 'light', at(r, y), .05, 6); } }
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { k.cyl('light', P(998, 144), P(998 + dx * 7.5, 143, dz * 7.5), .6); k.cyl('light', P(998 + dx * 7.5, 146.5, dz * 7.5), P(998 + dx * 7.5, 140, dz * 7.5), 1.5); }
   for (const s of [1, -1]) {
     k.loft('grey', [P(989, 208, s * 38), P(1008, 208, s * 38), P(1008, 217, s * 38), P(989, 217, s * 38)], [P(993, 206, s * 87), P(1000, 206, s * 87), P(1000, 209, s * 87), P(993, 209, s * 87)]);
@@ -180,23 +202,30 @@ export function buildShip() {
   k.cyl('grey', P(1100, 298), P(1100, 294), 9, 8); k.fr('grey', [1093, 1107, 10, 295], [1096, 1105, 9, 272]);
   { const g = new T.SphereGeometry(13.5 * S, 40, 20, 0, Math.PI * 2, 0, Math.PI * .5); g.scale(1, .95, 1); g.rotateZ(-1.25); const c = P(1102, 277); g.translate(c.x, c.y, c.z); k.add('light', g); k.cyl('grey', P(1090, 281), P(1102, 277), 8, 13.4, 32); }
   k.ball('light', P(1115, 300, 9), 6.3); k.cyl('grey', P(1115, 309, 9), P(1115, 300, 9), 6, 6); for (const s of [1, -1]) { k.cyl('light', P(1144, 318, s * 26), P(1144, 314, s * 26), 1); k.ball('light', P(1144, 312, s * 26), 3.4); }
+  N.bolts(fino, fr(1100, 298), [0, 0, 0], .86, 18, .03, .05); N.bx(fino, 'panel', fr(1100, 295), -.45, .35, .3, 1.7, 1.0, 1.04, .02);
   // ---- foredeck
   deck(k, 'deck', 1140, 1180); deck(k, 'deck', 1240, 1252); deck(k, 'deck', 1180, 1240, top, null, -16); deck(k, 'deck', 1180, 1240, top, 70, null);
   k.poly('deck', [P(1186, 404, -14), P(1240, 404, -14), P(1240, 404, 69), P(1186, 404, 69)]);
   { const a = [[1180, -16], [1240, -16], [1240, 70], [1180, 70]], b = [[1186, -14], [1240, -14], [1240, 69], [1186, 69]]; k.loft('grey', b.map(([x, z]) => P(x, 404, z)), a.map(([x, z]) => P(x, 387, z)), 0); }
   k.fr('grey', [1230, 1256, 56, 387], [1234, 1253, 54, 384.5]);
+  { const W = N.onWall(P(1186, 404, -14), P(1186, 404, 69), P(1180, 387, -14), FWD); N.dress(q1, fino, W, 97, { hi: 1.65 }); N.hatch(q1, fino, fr(1200, 404, 12)); N.locker(q1, fino, fr(1222, 404, 54), 1.3, .9, .9); N.vent(q1, fino, fr(1198, 404, 56), .9); N.rail(q1, fino, [P(1180, 387, 70), P(1180, 387, -16), P(1228, 387, -16)], 1.05, 3, 1.5); }
   deck(k, 'deck', 1252, 1266, top, null, null, 4); deck(k, 'deck', 1266, 1574, top, null, null, 6);
   k.cyl('dark', P(1311, 406), P(1311, 400), 13, 17, 40); k.cyl('grey', P(1311, 400), P(1311, 396.5), 19.5, 19.5, 40);
+  { const F = fr(1311, 400), out = s => V(0, 0, s); N.bolts(fino, F, [0, .33, 0], 1.83, 36, .035, .045);
+    for (const s of [1, -1]) { const q = [P(1290, 396.5, s * 24), P(1328, 396.5, s * 23), P(1314, 364.5, s * 14), P(1296, 364.5, s * 14)]; pan(q, .2, .56, .1, .62); const W = N.onWall(q[0], q[1], q[3], out(s)); steps(W, 2.5, .3, 1.9); for (const [a, b] of [[q[0], q[3]], [q[1], q[2]], [P(1340, 396.5, s * 11), P(1322, 364.5, s * 7)], [P(1284, 396.5, s * 14), P(1292, 364.5, s * 9)], [q[3], q[2]], [q[2], P(1322, 364.5, s * 7)]]) fino.cyl('light', a, b, .018, .018, 5); }
+    const R = fr(1305, 364.5); N.bx(q1, 'light', R, -.6, .3, 0, .08, -.45, .45, .03); N.hoop(fino, 'dark', R, [-.15, .13, 0], .13, .014); for (const z of [-.85, .85]) N.hoop(fino, 'dark', R, [-.6, .05, z], .08, .02, 'r', 12, 0, Math.PI); N.bx(q1, 'light', R, .7, 1.05, 0, .28, .1, .5, .04); N.cy(fino, 'glass', R, [1.05, .15, .3], [1.07, .15, .3], .07, .07, 14);
+    const G = fr(1329, 382); N.turnX(q1, 'grey', G, [[.5, -.5], [.5, .35], [.4, .55]], 32); N.turnX(q1, 'dark', G, [[.36, .3], [.36, .95], [.29, 1.3], [.21, 1.34], [.19, 2.7], [.22, 2.73], [.22, 2.9], [.155, 2.95], [.125, 6.4], [.175, 6.45], [.175, 6.85], [.09, 6.88]], 32); N.cy(q1, 'black', G, [6.86, 0, 0], [6.885, 0, 0], .09, .09, 20); }
   { const g = new Kit('canon', P(1311, 396)); g.sym('grey', [[1284, 14], [1290, 24], [1328, 23], [1340, 11]], 396.5, [[1292, 9], [1296, 14], [1314, 14], [1322, 7]], 364.5);
-    g.cyl('dark', P(1330, 382), P(1343, 382), 3); g.cyl('dark', P(1343, 382), P(1356, 382), 1.9, 1.5); g.cyl('dark', P(1356, 382), P(1397, 382), 1.4, 1.1); g.cyl('dark', P(1394, 382), P(1398, 382), 1.7); g.done(ship); }
+    g.done(ship); }
   for (const s of [1, -1]) {
-    for (const x of [1395, 1470]) { const y = top(x), z = s * (sideZ(x, y) - 8); for (const d of [-3, 3]) { k.cyl('dark', P(x + d, y, z), P(x + d, y - 4.5, z), 1.5); k.cyl('dark', P(x + d, y - 4.5, z), P(x + d, y - 5.3, z), 2.1); } }
-    k.cyl('grey', P(1432, 405, s * 12), P(1432, 398, s * 12), 4.5, 3.5); k.cyl('grey', P(1432, 398, s * 12), P(1432, 396.5, s * 12), 5);
+    for (const x of [1282, 1395, 1470]) { const y = top(x); N.bollard(q1, fino, fr(x, y + .2, s * (sideZ(x, y) - 9), 0, .85)); }
+    N.capstan(q1, fino, fr(1432, top(1432) + .3, s * 12, 0, .8)); N.chain(q1, Array.from({ length: 41 }, (_, i) => 1441 + i * 1.7).map(x => P(x, top(x) - (Math.abs(x - 1474) < 6 ? 3 : 1.3), s * lerp(11, 7, (x - 1441) / 68)))); N.stopper(q1, fino, fr(1474, top(1474) + .3, s * 9.2, 0, .85)); q1.cyl('chain', P(1509, top(1509) - 1, s * 7), P(1515, top(1515) + 1, s * 6.6), .32, .26, 18); N.vent(q1, fino, fr(1350, 405, s * 42), .9); N.locker(q1, fino, fr(1372, 405, s * 40, side(s)), 1.1, .8, .8);
     // anchor pocket
     const zf = (x, y) => { const a = wk(x), t = (y - kn(x)) / (513 - kn(x)), X2 = x, b = wwl(X2) * ease((1484 - X2) / 700); return lerp(a, b, lerp(t, 1 - (1 - t) ** 1.55, clamp((x - 900) / 500, 0, 1))); };
-    const q = (x, y, o = 1.6) => P(x, y, s * (zf(x, y) + o)); k.quad('line', q(1351, 473), q(1363, 463), q(1376, 470), q(1364, 482)); k.cyl('dark', q(1357, 475, 3), q(1369, 468, 3), 1.6); k.cyl('dark', q(1354, 471, 3), q(1361, 480, 3), 1.8);
+    const q = (x, y, o = 1.6) => P(x, y, s * (zf(x, y) + o)); { const o = q(1363, 472, 0), a = q(1367, 472, 0).sub(q(1359, 472, 0)).normalize(), b = q(1363, 476, 0).sub(q(1363, 468, 0)).normalize(), n = a.clone().cross(b).normalize(); if (n.z * s < 0) n.negate(); const at = (f, l, d) => o.clone().addScaledVector(n, f).addScaledVector(a, l).addScaledVector(b, d);
+      q1.cyl('panel', at(-.5, 0, 0), at(.14, 0, 0), .95, .85, 32); q1.cyl('line', at(.14, 0, 0), at(.15, 0, 0), .7, .7, 28); q1.cyl('dark', at(.1, 0, -.25), at(.36, 0, 1.15), .13, .11, 14); q1.cyl('dark', at(.36, -.78, 1.15), at(.36, .78, 1.15), .19, .19, 16); for (const e of [-1, 1]) q1.cyl('dark', at(.36, e * .66, 1.15), at(.5, e * .8, .05), .18, .04, 12); for (let i = 0; i < 12; i++) { const c = i / 12 * 6.2832; N.dot(fino, 'light', at(.15, Math.cos(c) * .78, Math.sin(c) * .78), .03, 6); } }
   }
-  k.fr('grey', [1352, 1366, 7, 405], [1353, 1365, 6, 403]); k.fr('grey', [1385, 1395, 5, 405], [1386, 1394, 4, 403.5]);
+  N.hatch(q1, fino, fr(1359, 405), 1.3, 1.1); N.hatch(q1, fino, fr(1396, 405), 1, .9); N.pipe(q1, 'light', fr(1566, top(1566)), [[0, 0, 0], [0, 2.6, 0]], .035, 8);
   // ---- flight-deck nets
   const rail = (a, b, o) => { const up = P(820, 432 + 88), h = y => new T.Vector3(0, (520 - y) * S, 0); const p = (v, y) => new T.Vector3(v.x, (520 - y) * S, v.z); const L = a.distanceTo(b), d = b.clone().sub(a).normalize(); const A = a.clone().addScaledVector(d, .08), B = b.clone().addScaledVector(d, -.08);
     for (const y of [432, 445.5, 455.5]) k.cyl('light', p(A, y), p(B, y), .55, .55, 6); for (const e of [A, B]) k.cyl('light', p(e, 432), p(e, 455.5), .55, .55, 6); k.quad('net', p(A, 432), p(B, 432), p(B, 445.5), p(A, 445.5)); k.quad('grey', p(A, 446), p(B, 446), p(B, 455), p(A, 455)); };
@@ -222,6 +251,7 @@ export function buildShip() {
     g.beginPath(); g.ellipse(...U(178, 3), 46 * sx, 46 * sz, 0, 0, 7); g.stroke(); g.lineWidth = 9; ln([98, -44], [98, -72], [120, -72], [120, -44]);
     g.save(); g.translate(...U(109, -57)); g.rotate(Math.PI / 2); g.font = 'bold 84px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 0, 0); g.restore();
     for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const z = s > 0 ? 54 + i * 9.5 : -48 - i * 9.5; const [x, y] = U(221, z); g.fillRect(x - 26, y - 14, 52, 13); g.fillRect(x - 6, y - 14, 13, 40); }
+    g.fillStyle = 'rgba(150,154,156,.55)'; for (let x = 84; x < 430; x += 22) for (let z = -88; z <= 90; z += 22) { g.beginPath(); g.arc(...U(x, z), 6, 0, 7); g.fill(); g.fillStyle = 'rgba(10,10,12,.9)'; g.beginPath(); g.arc(...U(x, z), 3.4, 0, 7); g.fill(); g.fillStyle = 'rgba(150,154,156,.55)'; } g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; for (let x = 130; x < 430; x += 62) ln([x, -103], [x, 103]); for (const z of [-52, 0, 52]) ln([69, z], [437, z]);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 16; const v = [], uv = [], ix = [], n = 24; for (let i = 0; i <= n; i++) { const x = lerp(69, 437, i / n), w = sideZ(x, 446); for (const z of [-w, w]) { const p = P(x, 445.6, z); v.push(p.x, p.y, p.z); uv.push((x - 68) / 370, 1 - (z + 104) / 208); } if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const ge = new T.BufferGeometry(); ge.setAttribute('position', new T.Float32BufferAttribute(v, 3)); ge.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); ge.setIndex(ix); ge.computeVertexNormals(); const m = new T.Mesh(ge, new T.MeshStandardMaterial({ map: t, roughness: .92, side: T.DoubleSide })); m.receiveShadow = true; m.userData.m = 'deck'; ship.add(m); }
   // ---- helicopter
@@ -232,9 +262,11 @@ export function buildShip() {
   h.loft('heli', [P(44, 421, -1.6), P(72, 420, -2.4), P(72, 410, -2.4), P(58, 405, -1.6)], [P(44, 421, 1.6), P(72, 420, 2.4), P(72, 410, 2.4), P(58, 405, 1.6)]); h.loft('heli', [P(44, 421, -1.6), P(58, 405, -1.6), P(50, 389, -1.4), P(37, 392, -1.4)], [P(44, 421, 1.6), P(58, 405, 1.6), P(50, 389, 1.4), P(37, 392, 1.4)]);
   h.loft('heli', [P(46, 418, 2), P(66, 418, 2), P(66, 420, 2), P(46, 420, 2)], [P(44, 420, 32), P(58, 420, 32), P(58, 421, 32), P(44, 421, 32)]);
   for (const s of [1, -1]) { h.ball('heli', P(170, 436, s * 17), 6, .85, 3.4, 1); h.cyl('dark', P(178, 441, s * 19), P(178, 441, s * 23), 4.4, 4.4, 24); h.cyl('dark', P(270, 442.6, s * 1.2), P(270, 442.6, s * 3), 2.6, 2.6, 20); h.ball('dark', P(158, 400.5, s * 8.5), 3, 1, 1.5, .8); h.ball('dark', P(232, 402, s * 8), 2.4, 1, 1.4, .8); }
+  for (const s of [1, -1]) { N.turnX(q1, 'black', fr(178, 441, s * 19, s * Math.PI / 2), [[.44, 0], [.44, .3], [.4, .38], [.24, .4]], 28); N.turnX(q1, 'light', fr(178, 441, s * 19, s * Math.PI / 2), [[.24, .39], [.2, .42], [.08, .42], [.06, .46], [0, .46]], 20); N.pipe(q1, 'light', fr(178, 432, s * 16), [[0, 0, 0], [.15, -.6, s * .45], [0, -.9, s * .45]], .06, 8); const F = fr(214, 421, s * 18.2); N.bx(fino, 'dark', F, -1.55, -1.3, .1, .16, s * .0 - .03, s * .0 + .05, .01); for (const u of [-1.5]) N.pipe(fino, 'dark', F, [[-1.9, u, 0], [-1.9, u, s * .25], [1.9, u, s * .25], [1.9, u, 0]], .03); }
+  N.pipe(q1, 'light', fr(284, 431), [[0, 0, .25], [.5, .05, .25]], .025, 6); for (const [x, y] of [[150, 402], [128, 407]]) N.bx(fino, 'dark', fr(x, y), -.18, .12, 0, .35, -.02, .02, .008); N.turn(q1, 'dark', fr(201, 397), 0, 0, [[.62, 0], [.5, .25], [.3, .5], [.28, 1.05]], 28);
   h.cyl('dark', P(270, 442), P(270, 436), 1); h.cyl('dark', P(201, 396), P(201, 385), 2.4); h.done(heli);
-  { const r = new Kit('rotor', P(201, 386)); r.cyl('rotor', P(201, 388), P(201, 384.5), 5.5, 5.5, 24); r.cyl('rotor', P(201, 383.5), P(201, 382), 9.5, 8, 32); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .62, c = Math.cos(a), s = Math.sin(a), at = (d, w, y) => P(201 + c * d - s * w, y, s * d + c * w), dr = d => 386 + (d / 95) ** 2 * 5; r.cyl('rotor', at(4, 0, 386), at(20, 0, 386.2), 1.5, 1.2, 10); const rows = []; for (let j = 0; j <= 14; j++) { const d = lerp(16, 95, j / 14), w = j === 14 ? 2 : 3.4; rows.push([at(d, -w, dr(d) + .5), at(d, -w * .3, dr(d) - .5), at(d, w, dr(d) - .2)]); } r.grid('rotor', rows); } spin.push([r.done(heli), 'y', 1.1]); }
+  { const r = new Kit('rotor', P(201, 386)); r.cyl('rotor', P(201, 388), P(201, 384.5), 5.5, 5.5, 24); r.cyl('rotor', P(201, 383.5), P(201, 382), 9.5, 8, 32); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .62, c = Math.cos(a), s = Math.sin(a), at = (d, w, y) => P(201 + c * d - s * w, y, s * d + c * w), dr = d => 386 + (d / 95) ** 2 * 5; r.cyl('rotor', at(4, 0, 386), at(20, 0, 386.2), 1.5, 1.2, 14); r.cyl('dark', at(6, 2.4, 386), at(15, 1.6, 386), .55, .4, 10); r.cyl('light', at(9, -2, 385.4), at(7, -2, 390), .28, .28, 8); r.ball('dark', at(11, 0, 386), 1.9, .7); const rows = []; for (let j = 0; j <= 14; j++) { const d = lerp(16, 95, j / 14), w = j === 14 ? 2 : 3.4; rows.push([at(d, -w, dr(d) + .5), at(d, -w * .3, dr(d) - .5), at(d, w, dr(d) - .2)]); } r.grid('rotor', rows); } spin.push([r.done(heli), 'y', 1.1]); }
   { const c = P(44, 388.5, 5), r = new Kit('rotorCola', c); r.cyl('rotor', P(44, 388.5, 0), P(44, 388.5, 7), 2.6, 2.6, 16); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .5, u = Math.cos(a), v = Math.sin(a), at = (d, w) => P(44 + u * d - v * w, 388.5 - v * d - u * w, 5); r.loft('rotor', [at(2, -.8), at(7, -.8), at(7, .8), at(2, .8)].map(p => p), [at(2, -.8), at(7, -.8), at(7, .8), at(2, .8)].map(p => p.clone().add(new T.Vector3(0, 0, .1)))); r.loft('rotor', [at(6, -2.1), at(21, -2.1), at(21, 2.1), at(6, 2.1)], [at(6, -2.1), at(21, -2.1), at(21, 2.1), at(6, 2.1)].map(p => p.add(new T.Vector3(0, 0, .06)))); } spin.push([r.done(heli), 'z', 2.4]); }
   ship.add(heli);
-  return { group: ship, spin, edges: creaseLines(ship) };
+  q1.done(ship); const edges = creaseLines(ship); fino.done(ship); return { group: ship, spin, edges };
 }
