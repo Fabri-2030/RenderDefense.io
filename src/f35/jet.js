@@ -2,7 +2,7 @@
 // x = metres aft of the radome tip, y = height above the ground, z = half-breadth (+ = starboard).
 import * as T from 'three';
 import { lerp, clamp, curve, smooth, std, makeKit, creaseLines } from '../comun/kit.js';
-import { range, bez, naca, skinMaterial, jetMaterials, foil, wheel, seat, spindle, fins, gbu12 } from '../comun/avion.js';
+import { range, bez, facet, naca, skinMaterial, jetMaterials, foil, wheel, seat, spindle, fins, gbu12 } from '../comun/avion.js';
 import { pilot, pilotMats, STAND } from '../comun/piloto.js';
 import { afterburner } from '../comun/fuego.js';
 import { paint, SHEET } from './pintura.js';
@@ -19,23 +19,25 @@ const hipB = curve([[3.5, .56], [5, .6], [8, .64], [13.35, .64]]), hip = x => x 
 const eo = curve([[4.2, 1.46], [5.44, 1.7], [6.8, 1.79], [10.9, 1.79], [12.2, 1.45], [13.35, .64]]), eoY = curve([[4.2, 2.03], [11, 2.03], [12.3, 1.95], [13.35, 1.8]]);
 const trB = curve([[4.2, 1.2], [5.2, 1.07], [6.3, .96], [6.9, .92], [10.75, .9], [11.5, .82], [12.2, .87], [13.35, 1.16]]);
 const dome = (x, t, o = 0) => { const s = hip(x) + o, h = sill(x), H = top(x) - h + o; return [Math.max(0, s * Math.cos(t) ** lerp(.86, 1, smooth(6, 12, x))), h + H * Math.sin(t) ** lerp(.95, 1, smooth(6, 12, x))]; };
-const fore = (x, t) => { const s = hip(x), h = x <= 1.9 ? top(x) : sill(x), w = chine(x), c = chineY(x); return bez([s, h], [s + .4 * (w - s), h - (x <= 1.9 ? .04 : .42) * (h - c)], [w - .16 * (w - s), c + .3 * (h - c)], [w, c], t); };
-// lower forebody, with the diverterless bump ahead of the intake
-const low = (x, a) => { const w = chine(x), c = chineY(x), b = belly(x), C = Math.cos(a), q = Math.sin(a), y = c - (c - b) * q ** .92, g = .17 * Math.exp(-(((x - 4.7) / .62) ** 2) - ((y - 1.68) / .34) ** 2); return [w * C ** lerp(1, .9, smooth(1, 3, x)) + g, y]; };
+// The airframe is made of panels meeting at hard edges: chine, canopy sill, lower corner and nacelle edge.
+const fore = (x, t) => { const s = hip(x), h = x <= 1.9 ? top(x) : sill(x), f = smooth(1.2, 2.9, x); return facet([[0, s, h, lerp(.13, .045, f)], [1, chine(x), chineY(x)]], t); };
+// lower forebody: canted side, corner, flat belly; with the diverterless bump ahead of the intake
+const LC = .6, low = (x, a) => { const w = chine(x), c = chineY(x), b = belly(x), f = smooth(.15, 2.2, x), [z, y] = facet([[0, w, c, lerp(.1, .035, f)], [LC, w * lerp(.74, .64, f), lerp(b, c, lerp(.3, .13, f)), lerp(.12, .03, f)], [1, 0, b]], a / (Math.PI / 2)), g = .17 * Math.exp(-(((x - 4.7) / .62) ** 2) - ((y - 1.68) / .34) ** 2); return [z + g, y]; };
 // upper deck from the spine out to the nacelle edge
 const deck = (x, t) => {
   const s = hip(x), h = sill(x), e = eo(x), y = eoY(x), d = Math.max(0, e - s), k = smooth(4.65, 7.2, x), r = smooth(11.2, 13.2, x);
-  const A = t < .5 ? fore(x, t * 2) : [lerp(chine(x), e, (t - .5) * 2), lerp(chineY(x), y, (t - .5) * 2)], B = bez([s, h], [s + .3 * d, h - lerp(.2, .05, r)], [e - .3 * d, y + lerp(.27, .04, r)], [e, y], t); return [lerp(A[0], B[0], k), lerp(A[1], B[1], k)];
+  const A = t < .5 ? fore(x, t * 2) : [lerp(chine(x), e, (t - .5) * 2), lerp(chineY(x), y, (t - .5) * 2)], B = facet([[0, s, h, .03], [.5, s + .46 * d, y + lerp(.5, .55, r) * (h - y), .025], [1, e, y]], t); return [lerp(A[0], B[0], k), lerp(A[1], B[1], k)];
 };
-const trunk = (x, t, o = 0) => { const a = t * Math.PI / 2, e = lerp(.5, 1, smooth(10.8, 13.2, x)), w = eo(x) - o, y = eoY(x), b = trB(x) + o; return [w * Math.max(0, Math.cos(a)) ** e, y - (y - b) * Math.sin(a) ** e]; };
-const tAt = z => Math.acos((z / 1.79) ** 2) / (Math.PI / 2), BAY = [6.9, 10.75], TA = tAt(1.12), TM = tAt(.6), TB = tAt(.12);
+// nacelle: canted wall, bevel and flat belly, turning into the round engine bay
+const trunk = (x, t, o = 0) => { const a = t * Math.PI / 2, r = smooth(11, 13.2, x), w = eo(x) - o, y = eoY(x), b = trB(x) + o, [z1, y1] = facet([[0, w, y, .02], [.4, w * .9, lerp(b, y, .2), 0], [.5, w * .74, b + .015, .008], [1, 0, b]], t); return [lerp(z1, w * Math.max(0, Math.cos(a)), r), lerp(y1, y - (y - b) * Math.sin(a), r)]; };
+const tAt = z => z > 1.79 * .74 ? .5 - .1 * Math.min(1, (z / 1.79 - .74) / .16) : 1 - .5 * z / (1.79 * .74), BAY = [6.9, 10.75], TA = tAt(1.12), TM = tAt(.6), TB = tAt(.12);
 const lip = (z, y) => 4.24 + (2.03 - y) * .8 + (1.46 - Math.max(.5, z)) * .8;
 
 export function buildJet(lowQ = false) {
   const mats = {}; jetMaterials(mats, GREY); mats.skin = skinMaterial(paint(lowQ), GREY, { x0: X0, ...SHEET, wing: 2.3, soot: 14, smooth: 1 });
   Object.assign(mats, pilotMats(), { edge: std(0x6a6f71, .5, .1), amraam: std(0xd0d3d2, .4, .05), nosecone: std(0xe6e4de, .35), blue: std(0x2b5f9c, .5), bay: std(0xdfe2e0, .55), strip: std(0xc9c79a, .5), duct: std(0x26292b, .8), eots: std(0x1c1420, .04, .85), nozzle: std(0x34373d, .42, .75), nozzle2: std(0x55514c, .45, .8) });
   mats.glass3 = new T.MeshPhysicalMaterial({ color: 0x4a3a1c, roughness: .02, metalness: .55, transparent: true, opacity: .42, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: .02, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [220, 380] });
-  const Kit = makeKit(P, S, mats), jet = new T.Group(), k = new Kit('celula'), at = (x, [z, y], s) => P(x, y, z * s), n = lowQ ? 80 : 150, closed = new Kit('bodegaCerrada'), arms = new Kit('armamento'), bays = [];
+  const Kit = makeKit(P, S, mats, 17), jet = new T.Group(), k = new Kit('celula'), at = (x, [z, y], s) => P(x, y, z * s), n = lowQ ? 80 : 150, closed = new Kit('bodegaCerrada'), arms = new Kit('armamento'), bays = [];
   const rear = t => 3.92 + .74 * Math.sin(t) ** 1.15;
   for (const s of [1, -1]) {
     // ---- forebody, deck, nacelle with the weapon bay cut out
@@ -45,7 +47,7 @@ export function buildJet(lowQ = false) {
     k.skin('skin', range(0, 1, n).map(u => range(0, Math.PI / 2, 24).map(t => { const x = lerp(rear(t), 13.35, u); return at(x, dome(x, t), s); })), V(0, 1, s * .6));
     k.skin('skin', range(4.65, 13.35, n).map(x => range(0, .5, 18).map(t => at(x, deck(x, t), s))), V(0, 1, s * .3));
     const d0 = t => lerp(4.65, 4.24, (t - .5) * 2); k.skin('skin', range(0, 1, n).map(u => range(.5, 1, 18).map(t => { const x = lerp(d0(t), 13.35, u); return at(x, deck(x, t), s); })), V(0, 1, s * .3));
-    const ts = [...range(0, TA, 34), ...range(TA, TB, 16).slice(1), ...range(TB, 1, 4).slice(1)], ia = 34, ib = 50, iz = 54, x0 = ts.map(t => { const [z, y] = trunk(4.7, t); return lip(z, y); });
+    const ts = [...range(0, .4, 12), ...range(.4, .5, 5).slice(1), ...range(.5, TA, 17).slice(1), ...range(TA, TB, 16).slice(1), ...range(TB, 1, 4).slice(1)], ia = 34, ib = 50, iz = 54, x0 = ts.map(t => { const [z, y] = trunk(4.7, t); return lip(z, y); });
     const N = (us, a, b) => k.skin('skin', us.map(f => ts.slice(a, b + 1).map((t, i) => { const x = f(i + a); return at(x, trunk(x, t), s); })), V(0, -.6, s * .8));
     N(range(0, 1, 34).map(u => i => lerp(x0[i], BAY[0], u)), 0, iz); N(range(...BAY, 50).map(x => () => x), 0, ia); N(range(...BAY, 50).map(x => () => x), ib, iz); N(range(BAY[1], 13.35, 50).map(x => () => x), 0, iz);
     closed.skin('skin', range(...BAY, 50).map(x => ts.slice(ia, ib + 1).map(t => at(x, trunk(x, t), s))), V(0, -1, 0));
@@ -55,7 +57,7 @@ export function buildJet(lowQ = false) {
     k.grid('duct', range(0, 1, 18).map(u => ring(.2, .045).map((p, i, A) => { const a = lerp(.9, -4.0, i / (A.length - 1)), q = smooth(.1, 1, u), c = P(lerp(5, 6.85, u), 1.62 + .4 * Math.sin(a), s * (1.05 + .4 * Math.cos(a))); return V(lerp(p.x, P(6.85, 0).x, u), lerp(p.y, c.y, q), lerp(p.z, c.z, q)); })));
     k.poly('black', [P(6.84, 2.0, s * .4), ...ts.map(t => { const [z, y] = trunk(6.84, t, .03); return P(6.84, Math.min(y, 2.0), s * z); }).filter(p => Math.abs(p.z) > 4), P(6.84, 1.0, s * .4)]);
     // ---- tail booms beside the engine
-    const boom = x => { const u = smooth(11, 14.1, x), w0 = lerp(.5, .82, u), w1 = lerp(1.7, 1.56, u), h = lerp(.24, .05, smooth(11.6, 14.35, x)), c = lerp(1.9, 1.95, u); return range(0, 6.28319, 36).map(a => { const C = Math.cos(a), q = Math.sin(a); return P(x, c + h * Math.sign(q) * Math.abs(q) ** .7, s * ((w0 + w1) / 2 + (w1 - w0) / 2 * Math.sign(C) * Math.abs(C) ** .5)); }); };
+    const boom = x => { const u = smooth(11, 14.1, x), w0 = lerp(.5, .82, u), w1 = lerp(1.7, 1.56, u), h = lerp(.24, .05, smooth(11.6, 14.35, x)), c = lerp(1.9, 1.95, u); return range(0, 6.28319, 36).map(a => { const C = Math.cos(a), q = Math.sin(a); const e = Math.asin(Math.min(1, Math.abs(q))) / (Math.PI / 2), [cz, cy] = facet([[0, 1, 0], [2 / 9, .84, .82], [1, 0, 1]], e); return P(x, c + h * Math.sign(q) * cy, s * ((w0 + w1) / 2 + (w1 - w0) / 2 * Math.sign(C) * cz)); }); };
     { const R = range(10.6, 14.35, 50).map(boom); k.skin('skin', R.map(r => r.slice(0, 19)), V(0, 1, 0)); k.skin('skin', R.map(r => r.slice(18)), V(0, -1, 0)); k.poly('edge', boom(14.35)); }
     // ---- wing, stabilator, canted fin
     foil(k, P, s, [[7.05, 12.42, 2.03, 1.68, .034], [7.7, 12.33, 2.03, 2.05, .036], [8.0, 12.26, 2.03, 2.39, .038], [9.94, 11.6, 2.035, 5.29, .036], [10.02, 11.58, 2.035, 5.34, .02]]);

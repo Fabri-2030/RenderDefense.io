@@ -2,7 +2,7 @@
 // x = distance aft of the nose, y = height above the ground, z = half-breadth (+ = starboard).
 import * as T from 'three';
 import { lerp, clamp, curve, smooth, std, makeKit, creaseLines } from '../comun/kit.js';
-import { skinMaterial, jetMaterials, range, bez, naca, foil, blade, wheel, seat, spindle, fins, gbu12 } from '../comun/avion.js';
+import { skinMaterial, jetMaterials, range, bez, facet, naca, foil, blade, wheel, seat, spindle, fins, gbu12 } from '../comun/avion.js';
 import { pilot, pilotMats } from '../comun/piloto.js';
 import { afterburner } from '../comun/fuego.js';
 import { paint, SHEET } from './pintura.js';
@@ -26,18 +26,21 @@ const nacB = curve([[5, 1.3], [5.8, 1.23], [7, 1.2], [9.5, 1.2], [11.5, 1.27], [
 const dome = (x, t, o = 0) => { const s = hip(x) + o, h = sill(x), H = top(x) - h + o; return [Math.max(0, s * Math.cos(t) ** .84), h + H * Math.sin(t) ** .95]; };
 function body(x, t) {
   const s = hip(x), h = x <= WS ? top(x) : sill(x), w = side(x), m = midY(x), c = smooth(2.3, 3.4, x), b = belly(x);
-  if (t < .5) return bez([s, h], [s + .55 * (w - s), h - c * .22 * (h - m)], [w, m + .55 * (h - m)], [w, m], t * 2);
-  const a = (t - .5) * Math.PI, e = lerp(1, .9, smooth(1.6, 3.4, x)); return [w * Math.cos(a) ** e, m - (m - b) * Math.sin(a) ** e];
+  // round nose turning into panels: shoulder, upright side, canted lower side, flat keel
+  const f = smooth(1.9, 3.6, x), a = (t - .5) * Math.PI, R = t < .5 ? bez([s, h], [s + .55 * (w - s), h - c * .22 * (h - m)], [w, m + .55 * (h - m)], [w, m], t * 2) : [w * Math.cos(a), m - (m - b) * Math.sin(a)];
+  const Q = facet([[0, s, h, .03], [.25, lerp(s, w, .86), lerp(m, h, .52), .02], [.5, w, m, .02], [.8, w * .66, lerp(b, m, .16), .015], [1, 0, b]], t); return [lerp(R[0], Q[0], f), lerp(R[1], Q[1], f)];
 }
 // shoulder: from the canopy sill out to the canard and wing root, ending as the round top of each engine
 const A0 = 2.2, skirt = (x, t) => {
   const s = hip(x), h = sill(x), w = edge(x), y = edgeY(x), k = smooth(3.2, 5.6, x), r = smooth(9.5, 13.4, x), d = h - y;
-  const a = bez([s, h], [s + .5 * (w - s), h - lerp(.3, .1, k) * d], [w - .03 * k, y + lerp(.4, .5, k) * d], [w, y + .008], t);
+  const a = facet([[0, s, h, .02], [.5, lerp(s, w, .6), h - lerp(.55, .34, k) * d, .02], [1, w, y + .008]], t);
   const q = lerp(A0, 0, t), R = w - EZ, c = [EZ + R * Math.cos(q), y + .008 + R * Math.sin(q)]; const f = smooth(0, .12, t); c[0] = lerp(s, c[0], f); c[1] = lerp(h, c[1], f);
   return [lerp(a[0], c[0], r), lerp(a[1], c[1], r)];
 };
 // intake trunk and engine bay below the wing: rounded box in front, half circle at the nozzle
-const ZI = .45, pod = (x, t, o = 0) => { const a = t * Math.PI / 2, r = smooth(9.5, 13.4, x), e = lerp(.7, 1, r), zi = lerp(ZI, EZ, r), w = edge(x) - o, b = nacB(x) + o, y = edgeY(x) - o * .8; return [zi + (w - zi) * Math.cos(a) ** e, y - (y - b) * Math.sin(a) ** e]; };
+const ZI = .45, K1 = 16 / 44, K2 = 30 / 44, pod = (x, t, o = 0) => { const a = t * Math.PI / 2, r = Math.max(smooth(10.5, 13.6, x), 1 - smooth(5.3, 7.3, x)), e = lerp(.78, 1, smooth(7, 10, x)), zi = lerp(ZI, EZ, r), w = edge(x) - o, b = nacB(x) + o, y = edgeY(x) - o * .8, f = facet([[0, w, y, .02], [K1, w * .97, lerp(b, y, .42), .05], [K2, lerp(zi, w, .66), b + .05, .02], [1, zi, b]], t); return [lerp(f[0], zi + (w - zi) * Math.max(0, Math.cos(a)) ** e, r), lerp(f[1], y - (y - b) * Math.sin(a) ** e, r)]; };
+// half-breadth of the trunk side at a given height, for the things fixed to it
+const sideZ = (x, y) => { let a = 0, b = .8; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; pod(x, m)[1] > y ? a = m : b = m; } return pod(x, a)[0]; };
 const lipX = y => 5.12 + (y - 1.3) * .36;
 const onSkirt = (x, y) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; skirt(x, m)[1] > y ? a = m : b = m; } return skirt(x, a)[0]; };
 const bodyZ = (x, y) => { let a = .5, b = 1; if (y > midY(x)) { a = 0; b = .5; } for (let i = 0; i < 24; i++) { const m = (a + b) / 2; body(x, m)[1] > y ? a = m : b = m; } return body(x, a)[0]; };
@@ -47,7 +50,7 @@ export function buildJet(low = false) {
   const mats = {}; jetMaterials(mats, 0x8b9596); mats.skin = skinMaterial(paint(low), 0x8b9596, { x0: X0, ...SHEET, wing: 1.42, soot: 12.9 });
   Object.assign(mats, pilotMats(), { tank: std(0x83898a, .5, .1), mica: std(0xdcdedb, .38, .05), probe: std(0x9aa3a4, .4, .2), quilt: std(0x2b2320, .85), well: std(0xb9bfbc, .7), frame: std(0x8f9896, .6), radome: std(0x7d8687, .5), lens: std(0x1d4a40, .1, .5) });
   mats.glass3 = new T.MeshPhysicalMaterial({ color: 0x2b2a24, roughness: .02, metalness: .3, transparent: true, opacity: .36, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: .02 });
-  const Kit = makeKit(P, S, mats), jet = new T.Group(), k = new Kit('celula'), lids = new Kit('tapas'), at = (x, [z, y], s) => P(x, y, z * s), n = low ? 90 : 160;
+  const Kit = makeKit(P, S, mats, 17), jet = new T.Group(), k = new Kit('celula'), lids = new Kit('tapas'), at = (x, [z, y], s) => P(x, y, z * s), n = low ? 90 : 160;
 
   for (const s of [1, -1]) {
     // ---- forebody, shoulders, spine
@@ -72,7 +75,7 @@ export function buildJet(low = false) {
     k.cyl('black', P(8, 1.8, s * .66), P(8.02, 1.8, s * .66), .38, .38, 40); k.cyl('steel', P(7.72, 1.8, s * .66), P(7.96, 1.8, s * .66), .01, .1, 24); for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = a + .2, q = (r, w, x) => P(x, 1.8 + r * Math.sin(w), s * (.66 + r * Math.cos(w))); k.quad('steel', q(.09, a, 7.93), q(.37, a, 7.93), q(.37, b, 7.98), q(.09, b, 7.98)); }
     k.grid('plain', range(0, 1, 12).map(u => inner.map(([x, z, y]) => P(lerp(x, 7, u), y, s * z)))); k.grid('dark', range(0, 1, 8).map(u => inner.map(([x, z, y]) => P(5.95, y, s * lerp(z, .1, u)))));
     // green antenna on the trunk
-    k.ball('lens', P(5.95, 1.52, s * (pod(5.95, .52)[0] - .0)), .085, .75, 1.1, .5);
+    k.ball('lens', P(5.95, 1.52, s * sideZ(5.95, 1.52)), .085, .75, 1.1, .5);
     // ---- wing, canard, wingtip rail, flap fairings, tail strake
     foil(k, P, s, [[7.42, 13.62, 1.985, 1.1, .036], [7.72, 13.6, 1.98, 1.35, .036], [11.72, 13.42, 1.88, 5.0, .036], [11.78, 13.42, 1.879, 5.04, .02]]);
     k.loft('plain', [P(10.75, 1.87, s * 5.03), P(13.55, 1.87, s * 5.03), P(13.55, 1.87, s * 5.1), P(10.75, 1.87, s * 5.1)].map((p, i) => p.setY(i % 3 ? 18.3 : 18.6)), [P(10.98, 1.93, s * 5.03), P(13.5, 1.92, s * 5.03), P(13.5, 1.92, s * 5.1), P(10.98, 1.93, s * 5.1)]);
@@ -107,7 +110,7 @@ export function buildJet(low = false) {
   { const pts = [[2.42, 2.38, .3], [2.1, 2.62, .33], [1.72, 2.9, .34], [1.6, 2.955, .34], [1.46, 2.965, .34], [1.16, 2.965, .34]], r = [.075, .06, .05, .048, .046, .044]; for (let i = 0; i < 5; i++) { k.cyl('probe', P(...pts[i]), P(...pts[i + 1]), r[i], r[i + 1], 24); k.ball('probe', P(...pts[i + 1]), r[i + 1]); } spindle(k, P, 'mica', 2.965, .34, [[1.16, .046], [1.12, .058], [1.02, .058], [1.0, .045]], 24); spindle(k, P, 'black', 2.965, .34, [[1.0, .045], [.93, .042], [.91, .03], [.9, .001]], 24); k.ball('probe', P(2.42, 2.4, .3), .1, .7, 2, .8); }
   blade(k, P, 'plain', [[7.5, 2.87], [7.82, 2.84]], [[7.83, 3.24], [7.95, 3.24]], .02, .008); blade(k, P, 'plain', [[4.2, 1.36], [4.42, 1.36]], [[4.3, 1.14], [4.42, 1.14]], .014, .006); k.ball('dark', P(9.6, 2.8), .06, .7, 1.6, 1);
   // 30 mm gun, in the starboard trunk
-  { const x = 6.5, y = 1.56, z = pod(x, .48)[0]; k.ball('plain', P(x + .2, y, z - .03), .1, .8, 4, .8); k.cyl('black', P(x - .22, y, z + .03), P(x, y, z + .025), .03, .034, 18); }
+  { const x = 6.5, y = 1.56, z = sideZ(x, y); k.ball('plain', P(x + .2, y, z - .03), .1, .8, 4, .8); k.cyl('black', P(x - .22, y, z + .03), P(x, y, z + .025), .03, .034, 18); }
 
   // ---- cockpit: one seat, the quilted cover behind it
   for (const s of [1, -1]) {

@@ -4,6 +4,8 @@ import * as T from 'three';
 import { lerp, patched, std } from './kit.js';
 export const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 export const bez = (a, b, c, d, t) => { const u = 1 - t; return [0, 1].map(i => a[i] * u ** 3 + 3 * b[i] * u * u * t + 3 * c[i] * u * t * t + d[i] * t ** 3); };
+// cross-section made of panels: keys [t, z, y, bulge] in order, each panel nearly flat (bulge = height of its arc over its length) and a hard corner at every key
+export const facet = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const [a, z0, y0, b = 0] = K[i], [c, z1, y1] = K[i + 1], u = Math.min(1, Math.max(0, (t - a) / (c - a))), h = 4 * b * u * (1 - u); return [Math.max(0, z0 + (z1 - z0) * u - (y1 - y0) * h), y0 + (y1 - y0) * u + (z1 - z0) * h]; };
 export const naca = u => 5 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1036 * u ** 4);
 
 // Paint: four decal sheets projected from the sides, above and below, plus wear, panel tone, relief and dirt.

@@ -28,8 +28,17 @@ export function patched(mat, body, uniforms = {}, decl = '') {
 }
 export const std = (c, r, m = 0, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: T.DoubleSide, ...o });
 
+// Each corner averages only the faces that meet it at less than the crease angle.
+function hardEdges(g, cos) {
+  const p = g.attributes.position.array, ix = g.index.array, nf = ix.length / 3, F = new Float64Array(nf * 4), at = new Map(), key = i => `${Math.round(p[i * 3] * 2e3)},${Math.round(p[i * 3 + 1] * 2e3)},${Math.round(p[i * 3 + 2] * 2e3)}`;
+  for (let f = 0; f < nf; f++) { const [a, b, c] = [0, 1, 2].map(j => ix[f * 3 + j] * 3), x1 = p[b] - p[a], y1 = p[b + 1] - p[a + 1], z1 = p[b + 2] - p[a + 2], x2 = p[c] - p[a], y2 = p[c + 1] - p[a + 1], z2 = p[c + 2] - p[a + 2], x = y1 * z2 - z1 * y2, y = z1 * x2 - x1 * z2, z = x1 * y2 - y1 * x2, l = Math.hypot(x, y, z); if (l < 1e-9) continue; F.set([x / l, y / l, z / l, l], f * 4); for (let j = 0; j < 3; j++) { const k = key(ix[f * 3 + j]); at.has(k) ? at.get(k).push(f) : at.set(k, [f]); } }
+  const P = new Float32Array(nf * 9), N = new Float32Array(nf * 9);
+  for (let f = 0; f < nf; f++) for (let j = 0; j < 3; j++) { const i = ix[f * 3 + j], o = f * 9 + j * 3; let x = 0, y = 0, z = 0; for (const h of at.get(key(i)) || []) { const q = h * 4; if (F[f * 4] * F[q] + F[f * 4 + 1] * F[q + 1] + F[f * 4 + 2] * F[q + 2] > cos) { x += F[q] * F[q + 3]; y += F[q + 1] * F[q + 3]; z += F[q + 2] * F[q + 3]; } } const l = Math.hypot(x, y, z) || 1; P.set([p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], o); N.set([x / l, y / l, z / l], o); }
+  const r = new T.BufferGeometry(); r.setAttribute('position', new T.BufferAttribute(P, 3)); r.setAttribute('normal', new T.BufferAttribute(N, 3)); return r;
+}
+
 // P maps a model's own coordinates to scene units, S is its scale.
-export function makeKit(P, S, mats) {
+export function makeKit(P, S, mats, crease = 0) { // crease: degrees past which a bend inside a smooth grid stays a hard edge
 return class Kit {
   constructor(name, pivot = new T.Vector3()) { this.g = new T.Group(); this.g.name = name; this.g.position.copy(pivot); this.pv = pivot; this.b = {}; }
   add(m, geo) {
@@ -63,7 +72,7 @@ return class Kit {
     const g = new T.BufferGeometry(), v = [], ix = [], n = rows[0].length;
     rows.forEach(r => r.forEach(p => v.push(p.x, p.y, p.z)));
     for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
-    g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); this.add(m, g);
+    g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); if (crease) return this.add(m, hardEdges(g, Math.cos(crease * Math.PI / 180))); g.computeVertexNormals(); this.add(m, g);
   }
   // same, with normals turned to face the hint direction (needed to tell upper from lower skin)
   skin(m, rows, hint) {
