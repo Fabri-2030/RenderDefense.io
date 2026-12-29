@@ -174,7 +174,9 @@ $('modos').innerHTML = cfg.modes.map(m => `<button data-m="${m}">${NAME[m]}</but
 const extra = Object.entries(cfg.toggles || {}); $('extra').innerHTML = extra.map(([k, v]) => `<button id="x-${k}">${v[0]}</button>`).join('');
 const tog = (id, k, f) => { const b = $(id), s = () => { b.setAttribute('aria-pressed', st[k]); f?.(); }; b.onclick = () => { st[k] = !st[k]; s(); }; s(); };
 for (const [k, v] of extra) { st[k] = !!v[1]; tog('x-' + k, k); } const sync = () => extra.forEach(([k]) => $('x-' + k).setAttribute('aria-pressed', st[k]));
-tog('rot', 'rot', () => { ctl.autoRotate = st.rot; }); tog('mov', 'move'); tog('lin', 'lines', () => edges.forEach(l => { l.visible = st.lines; })); tog('ref', 'tags', () => { $('tags').hidden = !st.tags; if (st.tags) $('hint').classList.add('off'); });
+// worked out a few at a time, so the page keeps responding
+const showLines = () => { const t = performance.now(); let left = false; for (const l of edges) { if (st.lines && l.userData.make) { if (performance.now() - t > 12) { left = true; break; } l.userData.make(); } l.visible = st.lines; } wake(); if (left) requestAnimationFrame(showLines); };
+tog('rot', 'rot', () => { ctl.autoRotate = st.rot; }); tog('mov', 'move'); tog('lin', 'lines', () => showLines()); tog('ref', 'tags', () => { $('tags').hidden = !st.tags; if (st.tags) $('hint').classList.add('off'); });
 $('pan').onclick = () => { const o = document.body.classList.toggle('min'); $('pan').setAttribute('aria-expanded', !o); $('pt').textContent = o ? 'Mostrar' : 'Ocultar'; size(); };
 // Trackpad: two fingers sliding turn the model (with Shift they move it), a pinch zooms; no click needed. Every gesture adds to a
 // pending move that eases out, instead of jumping a step. Browsers report a pinch as a wheel with Ctrl; Safari has its own events.

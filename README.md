@@ -55,6 +55,9 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 
 - three.js va en un archivo común a todos los modelos, así que se descarga una sola vez.
 - Los archivos de `/assets` llevan un código en el nombre que cambia con su contenido: el navegador los guarda un año. Las páginas se revisan en cada visita, así que una versión nueva se ve enseguida. Se configura en `vercel.json`.
+- `src/sw.js` guarda en el navegador el código de todos los modelos y las tipografías después de la primera visita. Los archivos salen de ahí al instante; las páginas vienen de la red y, si tarda más de 1,2 s o no hay conexión, se usa la copia guardada. Al publicar una versión nueva se borran los archivos que ya no se usan.
+- En Chrome y Edge, al dejar el puntero sobre una tarjeta del menú el modelo se arma por detrás, así que al hacer clic aparece casi enseguida. No se hace en celulares, en equipos con poca memoria ni con el ahorro de datos activo.
+- Las líneas de plano se calculan la primera vez que se encienden, no al cargar.
 - En celulares y equipos con poca memoria se usan sombras y reflejos más livianos.
 - Mientras hay movimiento, la resolución se ajusta sola para mantener la fluidez y vuelve a subir cuando el equipo puede. Con la imagen quieta se suman 40 cuadros a resolución completa y después el visor deja de dibujar.
 

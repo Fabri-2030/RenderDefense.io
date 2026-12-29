@@ -37,5 +37,7 @@ const fromHash = () => { const h = location.hash.slice(1); if (h && has(h)) show
 const files = /*FILES*/{};
 const get = id => { for (const href of files[id] || []) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.append(l); } delete files[id]; };
 for (const a of document.querySelectorAll('a[data-id]')) for (const e of ['pointerenter', 'touchstart', 'focus']) a.addEventListener(e, () => get(a.dataset.id), { passive: true });
+// Browsers that can (Chrome, Edge) build the whole model out of sight while the pointer rests on its card. Not on phones or small machines.
+if (HTMLScriptElement.supports?.('speculationrules') && matchMedia('(pointer: fine)').matches && (navigator.deviceMemory || 8) >= 8 && !navigator.connection?.saveData) { const r = document.createElement('script'); r.type = 'speculationrules'; r.textContent = JSON.stringify({ prerender: [{ where: { selector_matches: 'a[data-id]' }, eagerness: 'moderate' }] }); document.head.append(r); }
 </script>
 </body></html>
