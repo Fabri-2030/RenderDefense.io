@@ -164,7 +164,7 @@ function flyTo(dir, w, tgt) {
   if (calm) { cam.position.copy(p1); ctl.target.copy(tgt); return; }
   const s0 = new T.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)), s1 = new T.Spherical().setFromVector3(p1.clone().sub(tgt)); let d = s1.theta - s0.theta; d -= Math.PI * 2 * Math.round(d / Math.PI / 2); fly = { t: 0, s0, s1, d, a: ctl.target.clone(), b: tgt.clone() }; ctl.enabled = false;
 }
-function go(id) { const v = VIEWS[id] || DET[id]; if (v[4] && !v[4].includes(st.mode)) mode(v[4][0]); flyTo(v[1], v[2], v[3]); document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id)); }
+function go(id) { const v = VIEWS[id] || DET[id]; if (v[4] && !v[4].includes(st.mode)) mode(v[4][0]); flyTo(v[1], v[2], DET[id] && st.mode === 'vuelo' ? ship.localToWorld(v[3].clone()) : v[3]); document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id)); }
 document.title = $('h').textContent = cfg.title;
 const btn = ([k, v]) => `<button data-v="${k}" aria-pressed="false">${v[0]}</button>`;
 $('vis').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" aria-pressed="false"><span class="tk" aria-hidden="true">${'<i></i>'.repeat(10)}</span>${v[0]}</button>`).join(''); $('det').innerHTML = '<span class="lab">Detalles</span>' + Object.entries(DET).map(btn).join('');

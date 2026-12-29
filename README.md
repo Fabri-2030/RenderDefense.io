@@ -7,6 +7,7 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | **FCX20** (`src/fcx20`) | Vista lateral y vista en perspectiva | Mar, estudio |
 | **M-346** (`src/m346`) | Plano de tres vistas con escala en metros | Pista, vuelo, estudio |
 | **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos | Vuelo, pista, estudio |
+| **Rafale C** (`src/rafale`) | Vista lateral y perspectivas; reutiliza el piloto, las bombas GBU-12 y el postquemador | Vuelo, pista, estudio |
 | **F-35A** (`src/f35`) | Fotos y plano de tres vistas de dominio público (Wikimedia Commons) | Vuelo, pista, estudio |
 | **C-130J** (`src/c130j`) | Perfil a escala del AC-130 y fotos del C-130J | Vuelo, pista, estudio |
 | **MQ-9** (`src/mq9`) | Plano de tres vistas acotado en pies y fotos | Vuelo, pista, estudio |
@@ -62,8 +63,9 @@ Para sumar un modelo, creá su carpeta en `src/`, agregalo a `src/comun/modelos.
 - **FCX20:** proporciones según los planos, sin escala real. El frente del puente, el fondo del casco y los accesorios de proa son aproximados.
 - **M-346:** medidas exteriores tomadas del plano. El interior de la cabina, los conductos, las toberas y el mecanismo del tren son aproximados.
 - **F-16BM:** perfil tomado del plano; el largo de la vista superior se ajustó al del perfil, porque en el plano no coinciden. El interior de la cabina, la tobera, el tren y las inscripciones chicas son aproximados. El armamento sigue el plano y la foto; la matrícula M-1008 es la del plano.
+- **Rafale C:** el perfil se midió sobre la vista lateral, corrigiendo su perspectiva, con 15,27 m de largo y 10,8 m de envergadura. La planta se ajustó a la superficie alar conocida. La cabina, el tren, los pozos, las tomas por dentro y las líneas de paneles son aproximados.
 - **F-35A:** contorno y medidas tomados del plano. El interior de las bodegas, la cabina, el tren, la tobera por dentro y las líneas de paneles son aproximados.
-- **Piloto** (`src/comun/piloto.js`): una sola pieza para el F-35A, el F-16BM y el M-346, sentado o de pie según la pose de sus articulaciones.
+- **Piloto** (`src/comun/piloto.js`): una sola pieza para el F-35A, el F-16BM, el M-346 y el Rafale C, sentado o de pie según la pose de sus articulaciones.
 - **Postquemador** (`src/comun/fuego.js`): llama volumétrica animada para los tres jets, encendida en vuelo. El M-346 real no tiene postquemador; ahí es un efecto visual.
 - **F-110:** las posiciones a lo largo del casco se midieron sobre la foto cenital, tomando 145 m de eslora. Las alturas se estimaron de las perspectivas. La obra viva, los domos y los equipos chicos son aproximados.
 - **C-130J:** el perfil se midió sobre la vista lateral. La envergadura, la planta del ala y la posición de los motores salen de las dimensiones conocidas del avión. La pintura y las marcas son las de las fotos. La bodega, el tren y los cañones de la versión AC-130 son aproximados.
