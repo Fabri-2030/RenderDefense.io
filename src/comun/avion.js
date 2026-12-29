@@ -7,11 +7,11 @@ export const bez = (a, b, c, d, t) => { const u = 1 - t; return [0, 1].map(i => 
 export const naca = u => 5 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1036 * u ** 4);
 
 // Paint: four decal sheets projected from the sides, above and below, plus wear, panel tone, relief and dirt.
-// o: { x0: scene x of the nose / 10, len, high, half (sheet sizes in m), wing: z beyond which only plan sheets apply, smooth: stealth finish, no rivets and little wear }
+// o: { x0: scene x of the nose / 10, len, high, half (sheet sizes in m), wing: z beyond which only plan sheets apply, s: scene units per metre if not 10, smooth: stealth finish, no rivets and little wear }
 export function skinMaterial(tex, color, o) {
-  const f = v => v.toFixed(3), U = { tL: { value: tex.port }, tR: { value: tex.starboard }, tT: { value: tex.top }, tB: { value: tex.under } };
+  const f = v => v.toFixed(3), K = o.s ? (1 / o.s).toFixed(6) : '.1', U = { tL: { value: tex.port }, tR: { value: tex.starboard }, tT: { value: tex.top }, tB: { value: tex.under } };
   return patched(std(color, .47, .1), `
- vec3 vn3=normalize(vN);vec2 a=vec2(${f(o.x0)}-vP.x*.1,vP.y*.1);float zz=vP.z*.1;vec4 d;bool plan=abs(vn3.y)>.70||abs(zz)>${f(o.wing)};
+ vec3 vn3=normalize(vN);vec2 a=vec2(${f(o.x0)}-vP.x*${K},vP.y*${K});float zz=vP.z*${K};vec4 d;bool plan=abs(vn3.y)>.70||abs(zz)>${f(o.wing)};
  vec2 pu=vec2((a.x+${f(o.lead)})/${f(o.len)},1.-(zz+${f(o.half)})/${f(o.half * 2)}),su=vec2((a.x+${f(o.lead)})/${f(o.len)},a.y/${f(o.high)});
  vec4 dT=texture2D(tT,pu),dB=texture2D(tB,pu),dL=texture2D(tL,su),dR=texture2D(tR,vec2(1.-su.x,su.y));
  if(abs(zz)>${f(o.wing)}&&abs(vn3.y)<.6)d=vec4(0.);else if(plan)d=vn3.y>0.?dT:dB;else d=zz<0.?dL:dR;
