@@ -6,7 +6,7 @@ Modelos 3D interactivos para el navegador, hechos con [three.js](https://threejs
 | --- | --- | --- |
 | **FCX20** (`src/fcx20`) | Vista lateral y vista en perspectiva | Mar, estudio |
 | **M-346** (`src/m346`) | Plano de tres vistas con escala en metros | Pista, vuelo, estudio |
-| **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos | Vuelo, pista, estudio |
+| **F-16BM** (`src/f16bm`) | Plano de tres vistas y fotos de detalle | Vuelo, pista, estudio |
 | **Rafale C** (`src/rafale`) | Vista lateral y perspectivas; reutiliza el piloto, las bombas GBU-12 y el postquemador | Vuelo, pista, estudio |
 | **F-35A** (`src/f35`) | Fotos y plano de tres vistas de dominio público (Wikimedia Commons) | Vuelo, pista, estudio |
 | **C-130J** (`src/c130j`) | Perfil a escala del AC-130 y fotos del C-130J | Vuelo, pista, estudio |

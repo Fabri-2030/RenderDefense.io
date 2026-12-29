@@ -22,7 +22,7 @@ const hipT = curve([[3.6, .445], [5, .465], [6.2, .45], [7.5, .43], [9.2, .45], 
 const hip = x => x <= 2.51 ? 0 : x < 3.6 ? .445 * Math.sqrt(1 - (1 - (x - 2.51) / 1.09) ** 2) : hipT(x);
 const edge = curve([[2.6, .56], [3.4, .66], [4.42, .83], [5.54, 1.13], [6.2, 1.36], [6.73, 1.54], [7.3, 1.5], [8, 1.3], [9, 1.2], [10.9, 1.17], [11.7, 1.0], [12.7, .62], [13.2, .53]]);
 const edgeY = curve([[2.6, 1.86], [5, 1.835], [8, 1.82], [11, 1.82], [13.2, 1.84]]);
-const trT = curve([[4, 1.5], [4.6, 1.515], [5.6, 1.6], [6.6, 1.8], [8, 2.08], [10, 2.26], [12, 2.36], [13.2, 2.35]]);
+const trT = curve([[4, 1.5], [4.6, 1.515], [5.6, 1.6], [6.6, 1.78], [8, 1.93], [10, 1.97], [11.4, 2.08], [12.4, 2.28], [13.2, 2.35]]);
 const trB = curve([[4.1, 1.02], [5, .985], [7, .965], [9.5, .95], [11.3, .965], [12, 1.04], [13.2, 1.30]]);
 const trW = curve([[4, .7], [5, .76], [6.6, .88], [8, .93], [10, .87], [11.3, .75], [12.3, .62], [13.2, .525]]);
 
@@ -36,14 +36,28 @@ function body(x, t) {
 const skirt = (x, t) => { const s = hip(x), h = sill(x), w = edge(x), y = edgeY(x), k = smooth(2.6, 4.2, x), r = smooth(11.2, 13, x), d = lerp(lerp(.55, .3, k), .55, r); return bez([s, h], [lerp(s + d * (w - s), s + .5 * (w - s), r), h - lerp(.3, .12, r) * (h - y) * lerp(.4, 1, k)], [lerp(w, lerp(s, w, lerp(.36, 1, r)), k), y + lerp(lerp(.45, .16, k), .55, r) * (h - y)], [w, y + .012], t); };
 // intake trunk, blending from the smile-shaped mouth to the round engine bay
 const trunk = (x, t, o = 0) => { const a = Math.PI * (.5 - t), T0 = trT(x) - o, B = trB(x) + o, W = trW(x) - o, e = lerp(.68, 1, smooth(9.5, 12.6, x)), sn = Math.sin(a), c = (T0 + B) / 2; return [W * Math.abs(Math.cos(a)) ** e, c + (T0 - c) * Math.sign(sn) * Math.abs(sn) ** e]; };
+// wheel wells: [x0, x1] and the fractions of the trunk section they open
+const tAtZ = (x, z) => .5 + Math.acos((z / trW(x)) ** (1 / .68)) / Math.PI, NW = [4.55, 5.95], MW = [7.7, 9.2], TN = tAtZ(5.2, .19), TO = tAtZ(8.4, .74), TI = tAtZ(8.4, .15);
 const lipX = y => 4.0 + (1.5 - y) * .5;
 const onSkirt = (x, y) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; skirt(x, m)[1] > y ? a = m : b = m; } return skirt(x, a)[0]; };
 
 export function buildJet(low = false) {
   const mats = {}; jetMaterials(mats, 0x6d7276); mats.skin = skinMaterial(paint(low), 0x6d7276, { x0: X0, ...SHEET, wing: 1.6, soot: 12.1 });
-  Object.assign(mats, pilotMats(), { fin: std(0x43474b, .5, .1), amraam: std(0xd9dbda, .38, .05), nosecone: std(0xeae8e2, .3), blue: std(0x2b5f9c, .5), tank: std(0x74797c, .44, .1) });
+  Object.assign(mats, pilotMats(), { fin: std(0x43474b, .5, .1), amraam: std(0xd9dbda, .38, .05), nosecone: std(0xeae8e2, .3), blue: std(0x2b5f9c, .5), bay: std(0xc9cdcb, .6), seam: std(0x3b3f43, .8), glass2: std(0x101a2c, .14, .55), strip: std(0x6f767a, .5, .1), duct1: std(0x9fa4a5, .65), duct2: std(0x686d70, .7), duct: std(0x35393c, .75), tank: std(0x74797c, .44, .1) });
   mats.glass3 = new T.MeshPhysicalMaterial({ color: 0x3a2f20, roughness: .02, metalness: .55, transparent: true, opacity: .46, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: .02, iridescence: 1, iridescenceIOR: 1.75, iridescenceThicknessRange: [260, 420] });
-  const Kit = makeKit(P, S, mats), jet = new T.Group(), k = new Kit('celula'), at = (x, [z, y], s) => P(x, y, z * s), n = low ? 90 : 170;
+  const Kit = makeKit(P, S, mats, 26), jet = new T.Group(), k = new Kit('celula'), at = (x, [z, y], s) => P(x, y, z * s), n = low ? 90 : 170, lids = new Kit('tapas');
+  // raised doubler plate on a surface f(x, t): flat top, short bevel, rounded corners
+  const plateOn = (f, x0, x1, t0, t1, h, s, hint) => {
+    const E = [0, .012, .024, .045], mid = (x0 + x1) / 2, A = f(mid, t0), B = f(mid, t1), lx = x1 - x0, lt = Math.hypot(A[0] - B[0], A[1] - B[1]), list = l => [...E, ...range(.07, l - .07, 6), ...E.map(e => l - e).reverse()], R = .07;
+    const pt = (x, t) => at(x, f(x, t), s), rows = list(lx).map(a => list(lt).map(b => {
+      const x = x0 + a, t = lerp(t0, t1, b / lt), p = pt(x, t), n = pt(x + .01, t).sub(p).cross(pt(x, t + .01).sub(p)).normalize(); if (n.dot(hint) < 0) n.negate();
+      const dx = Math.max(0, R - Math.min(a, lx - a)), dy = Math.max(0, R - Math.min(b, lt - b)), d = R - Math.hypot(dx, dy); return p.addScaledVector(n, S * lerp(-.006, h, clamp((d + .002) / .02, 0, 1))); }));
+    k.skin('skin', rows, hint);
+    // dark sealant line around it
+    const seam = []; for (const [cx, ct, a0] of [[lx - R, lt - R, 0], [R, lt - R, 1], [R, R, 2], [lx - R, R, 3]]) for (const a of range(0, 1, 6)) { const w = (a0 + a) * Math.PI / 2; seam.push([cx + R * Math.cos(w), ct + R * Math.sin(w), Math.cos(w), Math.sin(w)]); } seam.push(seam[0]);
+    const fine = seam.slice(1).flatMap((q, i) => range(0, 1, Math.max(1, Math.ceil(Math.hypot(q[0] - seam[i][0], q[1] - seam[i][1]) / .06))).slice(i ? 1 : 0).map(u => q.map((v, c) => lerp(seam[i][c], v, u))));
+    k.grid('seam', fine.map(([a, b, na, nb]) => [0, .009].map(o => { const x = x0 + a + na * o, t = lerp(t0, t1, (b + nb * o) / lt), p = pt(x, t), n = pt(x + .01, t).sub(p).cross(pt(x, t + .01).sub(p)).normalize(); if (n.dot(hint) < 0) n.negate(); return p.addScaledVector(n, .02); })));
+  };
 
   for (const s of [1, -1]) {
     // ---- forebody, upper body, strake underside, spine
@@ -54,10 +68,13 @@ export function buildJet(low = false) {
     k.skin('skin', range(2.6, 13.2, n).map(x => range(0, 1, 6).map(t => { const a = (t - .5) * Math.PI; return P(x, edgeY(x) + Math.sin(a) * .012, s * (edge(x) + Math.cos(a) * .01)); })), V(0, 0, s));
     k.skin('skin', range(0, 1, n).map(u => range(0, Math.PI / 2, 24).map(t => { const x = lerp(6.1 + .17 * Math.sin(t), 13.2, u); return at(x, dome(x, t), s); })), V(0, 1, s * .6));
     // ---- intake trunk, lip and duct
-    const ts = range(0, 1, 56), x0 = ts.map(t => lipX(trunk(4.1, t)[1]));
-    k.skin('skin', range(0, 1, 110).map(u => ts.map((t, i) => { const x = lerp(x0[i], 13.2, u ** 1.15); return at(x, trunk(x, t), s); })), V(0, -.3, s));
-    const loop = (o, dx) => ts.map((t, i) => at(x0[i] + dx, trunk(x0[i], t, o), s)); k.grid('plain', [loop(0, 0), loop(.004, -.012), loop(.012, -.02), loop(.022, -.014), loop(.03, .01), loop(.036, .08)]);
-    k.grid('white', range(0, 1, 26).map(u => ts.map((t, i) => { const [z, y] = trunk(x0[i], t, .036), a = Math.PI * (.5 - t), e = smooth(0, 1, u); return P(lerp(x0[i] + .08, 7.6, u), lerp(y, 1.5 + .46 * Math.sin(a), e), s * lerp(z, .46 * Math.cos(a), e)); })));
+    const ts = [...range(0, TO, 40), ...range(TO, TN < TI ? TN : TI, 12).slice(1), ...range(Math.min(TN, TI), Math.max(TN, TI), 2).slice(1), ...range(Math.max(TN, TI), 1, 4).slice(1)], x0 = ts.map(t => lipX(trunk(4.1, t)[1])), ix = t => ts.reduce((b, v, i) => Math.abs(v - t) < Math.abs(ts[b] - t) ? i : b, 0), iO = ix(TO), iN = ix(TN), iI = ix(TI), E = ts.length - 1;
+    const N = (a, b, m, i, j, kit = k) => kit.skin('skin', range(0, 1, m).map(u => ts.slice(i, j + 1).map((t, c) => { const x = lerp(a < 0 ? x0[c + i] : a, b, u); return at(x, trunk(x, t), s); })), V(0, j > iO + 2 && i >= iO ? -1 : -.3, s * (i >= iO ? .2 : 1)));
+    N(-1, NW[0], 14, 0, E); N(...NW, 24, 0, iN); N(...NW, 24, iN, E, lids); N(NW[1], MW[0], 24, 0, E); N(...MW, 24, 0, iO); N(...MW, 24, iO, iI, lids); N(...MW, 24, iI, E); N(MW[1], 13.2, 50, 0, E);
+    { const box = (W, a, b, R) => { const X = range(...W, 16), T2 = ts.slice(a, b + 1), e = (x, t) => at(x, trunk(x, t), s), up = p => p.clone().setY(R * S); k.grid('bay', X.map(x => [e(x, ts[a]), up(e(x, ts[a])), up(e(x, ts[b])), e(x, ts[b])])); for (const x of W) k.grid('bay', [T2.map(t => e(x, t)), T2.map(t => up(e(x, t)))]); };
+      box(NW, iN, E, 1.13); box(MW, iO, iI, 1.46); for (const x of [8.0, 8.62, 8.95]) { k.cyl('steel', P(x, 1.43, s * .16), P(x, 1.43, s * .72), .018, .018, 8); } for (const z of [.3, .58]) k.cyl('dark', P(7.72, 1.42, s * z), P(9.18, 1.42, s * z), .012, .012, 6); for (const x of [5.0, 5.4, 5.75]) k.cyl('steel', P(x, 1.11, 0), P(x, 1.11, s * .18), .012, .012, 6); }
+    const loop = (o, dx) => ts.map((t, i) => at(x0[i] + dx, trunk(x0[i], t, o), s)); k.grid('plain', [loop(0, 0), loop(.004, -.008), loop(.01, -.012), loop(.018, -.006), loop(.024, .01), loop(.034, .06)]);
+    { const D = range(0, 1, 40).map(u => ts.map((t, i) => { const [z, y] = trunk(x0[i], t, .036), a = Math.PI * (.5 - t), e = smooth(0, 1, u), x = lerp(x0[i] + .06, 7.6, u); return P(x, lerp(y, 1.6 + .43 * Math.sin(a), e) + .13 * smooth(4.2, 4.55, x) * (1 - smooth(6, 7, x)) * Math.max(0, -Math.sin(a)) ** 2, s * lerp(z, .43 * Math.cos(a), e)); })); k.grid('white', D.slice(0, 7)); k.grid('duct1', D.slice(6, 12)); k.grid('duct2', D.slice(11, 18)); k.grid('duct', D.slice(17)); }
     // ---- tail shelf that carries the stabilators and speed brakes
     const shelf = x => { const w = lerp(1.17, 1.1, smooth(11, 13.9, x)), h = lerp(.115, .022, smooth(12.2, 13.9, x)), c = lerp(1.8, 1.74, smooth(11, 13.9, x)); return range(0, 1, 26).map(t => { const a = t * 6.2832; return P(x, c + h * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** .6, s * (lerp(.42, w, .5) + (w - .42) / 2 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** .22)); }); };
     k.skin('skin', range(10.3, 13.9, 40).map(shelf), V(0, -1, 0)); k.poly('plain', shelf(13.9));
@@ -66,12 +83,23 @@ export function buildJet(low = false) {
     foil(k, P, s, [[11.62, 14.02, 1.765, 1.13, .045], [13.02, 14.02, 1.52, 2.6, .04], [13.28, 13.86, 1.488, 2.8, .035]]);
     blade(k, P, 'skin', [[10.17, 1.0], [11.34, 1.02]], [[10.42, .49], [11.34, .69]], .03, .012, s * .44, s * .64);
     for (const [x, z] of [[9.35, 3.1], [9.6, 3.4]]) k.cyl('dark', P(x, 1.76, s * z), P(x + .6, 1.77, s * z), .022, .012, 10); // flap tracks
-    k.loft('plain', [P(8.15, 1.79, s * 4.6), P(10.65, 1.79, s * 4.6), P(10.65, 1.79, s * 4.56), P(8.15, 1.79, s * 4.56)], [P(8.35, 1.865, s * 4.6), P(10.55, 1.865, s * 4.6), P(10.55, 1.865, s * 4.56), P(8.35, 1.865, s * 4.56)]);
+    k.loft('plain', [P(8.3, 1.765, s * 4.635), P(10.5, 1.765, s * 4.635), P(10.6, 1.765, s * 4.52), P(8.45, 1.765, s * 4.52)], [P(7.95, 1.885, s * 4.635), P(10.85, 1.885, s * 4.635), P(10.7, 1.885, s * 4.52), P(8.15, 1.885, s * 4.52)]);
     k.ball(s > 0 ? 'lampG' : 'lampR', P(4.62, 1.26, s * .742), .03, .7, 1.8, .5); k.ball(s > 0 ? 'lampG' : 'lampR', P(8.98, 1.83, s * 4.5), .026, .7, 2, .8);
     for (const [x, z] of [[10.14, 4.3], [10.14, 3.9], [10.14, 3.5]]) k.cyl('dark', P(x, 1.82, s * z), P(x + .16, 1.815, s * z), .005, .003, 5);
     for (const z of [2.45, 2.2]) k.cyl('dark', P(14.02, 1.55, s * z), P(14.17, 1.545, s * z), .005, .003, 5);
+    // doubler plates over the centre fuselage, as on the late blocks
+    for (let i = 0; i < 7; i++) { const x = 7.12 + i * .585; for (const [a, b] of [[.1, .4], [.45, .78]]) plateOn(skirt, x, x + .5, a, b, .011, s, V(0, 1, s * .6)); }
+    for (const [a, b, c, d] of [[11.45, 12.05, .12, .55], [12.15, 12.6, .12, .5], [7.12, 7.95, .82, .93]]) plateOn(skirt, a, b, c, d, .009, s, V(0, 1, s * .6)); for (const [a, b] of [[7.5, 8.0], [8.7, 9.0]]) plateOn((x, t) => dome(x, t), a, b, .45, 1.05, .009, s, V(0, 1, s * .3));
+    // nose: radar-warning blister, lightning strips on the radome, static probe
+    { const w = x => body(x, .5)[0], on = (x, t, o) => { const [z, y] = body(x, t), c = midY(x), l = Math.hypot(z, y - c) || 1; return P(x, y + (y - c) / l * o, s * (z + z / l * o)); }; k.ball('skin', on(2.12, .4, -.012), .072, .8, 2.7, .8); for (const t of [.12, .4, .66]) k.grid('strip', range(.45, 1.62, 24).map(x => [[-.0045, -.002], [-.003, .005], [.003, .005], [.0045, -.002]].map(([d, o]) => on(x, t + d / w(x), o))));
+      k.cyl('steel', on(1.9, .66, 0), on(1.93, .66, .07), .014, .01, 10); k.cyl('steel', on(1.93, .66, .07), on(1.8, .66, .075), .01, .007, 10); }
+    // fin root: warning-receiver blisters
+    k.ball('fin', P(12.15, 2.82, s * .13), .06, .8, 3.6, .55); k.ball('fin', P(13.25, 2.7, s * .15), .05, .8, 2.4, .5);
     k.cyl('steel', P(1.58, 1.68, s * .45), P(1.55, 1.68, s * .56), .022, .008, 12); // angle-of-attack cone
   }
+  // engine face at the end of the duct, splitter strut in the mouth
+  k.cyl('black', P(7.58, 1.6), P(7.6, 1.6), .44, .44, 40); k.cyl('steel', P(7.35, 1.6), P(7.57, 1.6), .01, .11, 24); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.2832, q = (r, w, x) => P(x, 1.6 + r * Math.sin(w), r * Math.cos(w)); k.quad('steel', q(.1, a, 7.54), q(.42, a, 7.53), q(.42, a + .2, 7.57), q(.1, a + .2, 7.57)); }
+  k.loft('white', [P(4.42, 1.05, -.012), P(4.95, 1.05, -.02), P(4.95, 1.05, .02), P(4.42, 1.05, .012)], [P(4.2, 1.5, -.012), P(4.95, 1.5, -.02), P(4.95, 1.5, .02), P(4.2, 1.5, .012)]);
   // round tail end, boundary-layer strut, probe
   k.loft('plain', [P(4.35, 1.48, -.03), P(6.4, 1.56, -.26), P(6.4, 1.56, .26), P(4.35, 1.48, .03)], [P(4.3, 1.6, -.03), P(6.4, 1.75, -.26), P(6.4, 1.75, .26), P(4.3, 1.6, .03)]);
   spindle(k, P, 'steel', 1.66, 0, [[.03, .03], [-.12, .02], [-.45, .014], [-.6, .009], [-.612, .001]], 18);
@@ -81,7 +109,7 @@ export function buildJet(low = false) {
   { const x = 5.3, y = 2.08, z = -onSkirt(x, y); k.ball('plain', P(x + .1, y, z + .03), .1, .75, 3.2, .8); k.cyl('black', P(x - .2, y, z - .035), P(x + .1, y, z - .02), .036, .04, 20); }
   // ---- engine nozzle: overlapping petals, seals and the dark inside
   { const petal = (r, x, d = .02) => range(0, 1, 180).map(u => { const a = u * 6.28319, w = Math.abs(((u * 15) % 1) - .5) * 2, q = r * (1 - d * smooth(.72, .96, w)); return P(x, 1.825 + q * Math.sin(a), q * Math.cos(a)); });
-    spindle(k, P, 'steel', 1.825, 0, [[13.12, .5], [13.2, .53], [13.3, .53], [13.32, .515]], 90); k.grid('burnt', [[.512, 13.31], [.505, 13.42], [.47, 13.6], [.415, 13.78], [.37, 13.89]].map(([r, x]) => petal(r, x))); k.grid('burnt', [petal(.37, 13.89), petal(.355, 13.895), petal(.345, 13.88)]);
+    spindle(k, P, 'tank', 1.825, 0, [[13.12, .5], [13.2, .53], [13.3, .53], [13.32, .515]], 90); k.grid('burnt', [[.512, 13.31], [.505, 13.42], [.47, 13.6], [.415, 13.78], [.37, 13.89]].map(([r, x]) => petal(r, x))); k.grid('burnt', [petal(.37, 13.89), petal(.355, 13.895), petal(.345, 13.88)]);
     k.grid('hot', [[.345, 13.88], [.40, 13.68], [.43, 13.45], [.42, 13.1], [.42, 12.4]].map(([r, x]) => petal(r, x, .035))); k.cyl('black', P(12.4, 1.825), P(12.42, 1.825), .42, .42, 48); spindle(k, P, 'burnt', 1.825, 0, [[12.4, .16], [12.7, .13], [12.95, .001]], 30);
     for (const r of [.2, .32]) k.grid('burnt', [[r, 12.8], [r + .015, 12.84], [r, 12.88], [r, 12.8]].map(([q, x]) => range(0, 6.28319, 48).map(a => P(x, 1.825 + q * Math.sin(a), q * Math.cos(a))))); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; k.cyl('burnt', P(12.84, 1.825 + .13 * Math.sin(a), .13 * Math.cos(a)), P(12.84, 1.825 + .41 * Math.sin(a), .41 * Math.cos(a)), .008, .008, 6); } }
   // ---- fin: long root fairing, swept panel, cap
@@ -113,21 +141,23 @@ export function buildJet(low = false) {
   const bow = (f, w0, w1, h = .014) => can.grid('dark', [[w0, -.02], [w0, h], [w1, h], [w1, -.02], [w0, -.02]].map(([d, o]) => ta.map(t => half(f(t) + d, t, o)))); bow(mid, -.035, .035); bow(rear, -.06, .012);
   for (const s of [1, -1]) can.grid('plain', [...range(0, 1, 30).map(u => 2.53 + 1.1 * u ** 1.7), ...range(3.7, 6.1, 40)].map(x => [[0, .01], [.03, .01], [.065, .01], [.065, -.012]].map(([d, o]) => { const p = half(x, Math.min(1.5, d / Math.max(.05, top(x) - sill(x)) * 1.1), o); p.z = Math.abs(p.z) * s; return p; })));
   // ---- landing gear
-  const nose = new Kit('trenNariz', P(4.62, 1.06)); wheel(nose, P, 4.73, .235, 0, .235, .15); nose.cyl('leg', P(4.63, .975), P(4.67, .6), .052, .046, 24); nose.cyl('steel', P(4.67, .62), P(4.69, .42), .032, .032, 18); nose.cyl('leg', P(4.66, .56), P(4.66, .62), .06, .06, 20); nose.cyl('leg', P(4.69, .44, 0), P(4.7, .4, .1), .03, .026, 14); nose.cyl('leg', P(4.7, .42, .1), P(4.73, .235, .105), .026, .03, 14); nose.cyl('leg', P(4.73, .235, .11), P(4.73, .235, 0), .03, .03, 14);
-  nose.cyl('leg', P(4.64, .82), P(5.2, .97), .026, .026, 14); for (const s of [1, -1]) nose.cyl('leg', P(4.63, .86, s * .03), P(4.62, .98, s * .13), .02, .02, 10); nose.cyl('leg', P(4.72, .62), P(4.8, .53), .014, .014, 8); nose.cyl('leg', P(4.8, .53), P(4.73, .44), .014, .014, 8); nose.cyl('rubber', P(4.6, .97, .05), P(4.66, .5, .06), .008, .008, 6);
+  const nose = new Kit('trenNariz', P(4.62, 1.06)); wheel(nose, P, 4.73, .235, 0, .235, .15); nose.cyl('leg', P(4.62, 1.12), P(4.67, .6), .052, .046, 24); nose.cyl('steel', P(4.67, .62), P(4.69, .42), .032, .032, 18); nose.cyl('leg', P(4.66, .56), P(4.66, .62), .06, .06, 20); nose.cyl('leg', P(4.69, .44, 0), P(4.7, .4, .1), .03, .026, 14); nose.cyl('leg', P(4.7, .42, .1), P(4.73, .235, .105), .026, .03, 14); nose.cyl('leg', P(4.73, .235, .11), P(4.73, .235, 0), .03, .03, 14);
+  nose.cyl('leg', P(4.64, .82), P(5.2, 1.11), .026, .026, 14); for (const s of [1, -1]) nose.cyl('leg', P(4.63, .86, s * .03), P(4.62, 1.1, s * .13), .02, .02, 10); nose.cyl('leg', P(4.72, .62), P(4.8, .53), .014, .014, 8); nose.cyl('leg', P(4.8, .53), P(4.73, .44), .014, .014, 8); nose.cyl('rubber', P(4.6, .97, .05), P(4.66, .5, .06), .008, .008, 6);
   const gear = [[nose.done(jet), V(0, 0, 1), -1.7]], doors = new Kit('compuertas'), plate = (m, a, b, c, d, w = .014) => { const o = V(0, 0, 1).multiplyScalar(w * S); doors.loft(m, [a, b, b.clone().add(o), a.clone().add(o)], [d, c, c.clone().add(o), d.clone().add(o)]); };
-  plate('plain', P(4.78, .72, -.24), P(5.92, .72, -.24), P(5.96, .99, -.2), P(4.72, 1.0, -.2)); doors.ball('lampW', P(4.86, .84, -.17), .045, 1, .45, 1); doors.ball('lampW', P(4.86, .84, -.07), .045, 1, .45, 1); doors.cyl('dark', P(4.88, .84, -.22), P(4.88, .84, -.05), .02, .02, 10);
-  doors.poly('black', [P(4.55, .992, -.18), P(5.95, .972, -.18), P(5.95, .972, .18), P(4.55, .992, .18)]);
+  plate('plain', P(4.62, .66, -.27), P(5.86, .7, -.27), P(5.95, .99, -.19), P(4.55, .99, -.19)); doors.ball('lampW', P(4.86, .84, -.17), .045, 1, .45, 1); doors.ball('lampW', P(4.86, .84, -.07), .045, 1, .45, 1); doors.cyl('dark', P(4.88, .84, -.22), P(4.88, .84, -.05), .02, .02, 10);
   for (const s of [1, -1]) {
-    const g = new Kit('trenPrincipal', P(8.3, 1.15, s * .55)); wheel(g, P, 8.74, .33, s * 1.18, .33, .2); g.cyl('leg', P(8.3, 1.18, s * .52), P(8.6, .62, s * .9), .062, .056, 24); g.cyl('steel', P(8.6, .62, s * .9), P(8.7, .42, s * 1.02), .042, .042, 20); g.cyl('leg', P(8.68, .45, s * 1.0), P(8.74, .33, s * 1.13), .062, .055, 18); g.cyl('leg', P(8.58, .64, s * .88), P(8.62, .57, s * .93), .072, .072, 20);
-    g.cyl('leg', P(8.62, .58, s * .92), P(8.95, 1.0, s * .5), .03, .03, 14); g.cyl('leg', P(8.66, .5, s * .98), P(7.75, 1.0, s * .55), .028, .034, 14); g.cyl('steel', P(8.45, .92, s * .72), P(8.5, 1.05, s * .36), .024, .024, 12); g.cyl('rubber', P(8.32, 1.12, s * .58), P(8.7, .44, s * 1.07), .009, .009, 6); g.cyl('rubber', P(8.36, 1.12, s * .55), P(8.66, .5, s * 1.03), .007, .007, 6);
+    const g = new Kit('trenPrincipal', P(8.3, 1.15, s * .55)); wheel(g, P, 8.74, .33, s * 1.18, .33, .2); g.cyl('leg', P(8.28, 1.45, s * .42), P(8.3, 1.18, s * .52), .062, .062, 24); g.cyl('leg', P(8.3, 1.18, s * .52), P(8.6, .62, s * .9), .062, .056, 24); g.cyl('steel', P(8.6, .62, s * .9), P(8.7, .42, s * 1.02), .042, .042, 20); g.cyl('leg', P(8.68, .45, s * 1.0), P(8.74, .33, s * 1.13), .062, .055, 18); g.cyl('leg', P(8.58, .64, s * .88), P(8.62, .57, s * .93), .072, .072, 20);
+    g.cyl('leg', P(8.62, .58, s * .92), P(9.05, 1.42, s * .42), .03, .03, 14); g.cyl('leg', P(8.66, .5, s * .98), P(7.85, 1.4, s * .42), .028, .034, 14); g.cyl('steel', P(8.45, .92, s * .72), P(8.5, 1.4, s * .26), .024, .024, 12); g.cyl('rubber', P(8.32, 1.12, s * .58), P(8.7, .44, s * 1.07), .009, .009, 6); g.cyl('rubber', P(8.36, 1.12, s * .55), P(8.66, .5, s * 1.03), .007, .007, 6);
     gear.push([g.done(jet), V(0, 0, 1), 1.5]);
-    plate('plain', P(7.75, .62, s * .98), P(9.15, .62, s * .98), P(9.2, 1.0, s * .8), P(7.7, 1.0, s * .8), .014); plate('plain', P(7.8, .7, s * .16), P(9.05, .7, s * .16), P(9.05, .955, s * .13), P(7.8, .955, s * .13), .012);
-    doors.poly('black', [P(7.75, .955, s * .16), P(9.15, .948, s * .16), P(9.15, .962, s * .6), P(7.75, .966, s * .6)]);
+    // doors: a big curved outer one with its ribs, a flat inner one
+    { const arc = (x, v, o) => { const [z, y] = trunk(x, TO), a = v * 1.35, r = .36; return P(x, y - (r - o) * Math.sin(a) * 1.08, s * (z + (r - o) * (1 - Math.cos(a)) * .9 + o * .6)); }, X = range(...MW, 24), W = range(0, 1, 14); doors.skin('plain', X.map(x => W.map(v => arc(x, v, 0))), V(0, 0, s)); doors.skin('bay', X.map(x => W.map(v => arc(x, v, .025))), V(0, 0, -s)); doors.grid('plain', X.map(x => [arc(x, 1, 0), arc(x, 1, .025)])); for (const x of MW) doors.grid('plain', [W.map(v => arc(x, v, 0)), W.map(v => arc(x, v, .025))]); for (const x of [7.95, 8.3, 8.65, 9.0]) doors.grid('bay', [[-.02, .02], [-.02, .05], [.02, .05], [.02, .02]].map(([d, o]) => W.map(v => arc(x + d, v, o)))); }
+    { const h = x => trunk(x, TI), [a, b] = MW; plate('plain', P(a + .05, .7, s * .17), P(b - .05, .7, s * .17), P(b, h(b)[1], s * h(b)[0]), P(a, h(a)[1], s * h(a)[0]), .012); }
   }
   // ---- stores
   const arms = new Kit('armamento');
   spindle(arms, P, 'tank', .60, 0, [[5.12, .001], [5.14, .02], [5.25, .075], [5.5, .16], [5.85, .24], [6.3, .3], [6.8, .325], [8.4, .325], [9.0, .29], [9.6, .2], [10.1, .1], [10.35, .035], [10.38, .001]], 64); for (const s of [1, -1]) blade(arms, P, 'tank', [[9.55, .6], [10.25, .6]], [[9.9, .6], [10.3, .6]], .012, .006); arms.loft('plain', [P(6.5, .9, -.05), P(8.6, .9, -.05), P(8.6, .9, .05), P(6.5, .9, .05)], [P(6.35, .99, -.06), P(8.75, .97, -.06), P(8.75, .97, .06), P(6.35, .99, .06)]);
+  // targeting pod on the starboard cheek of the intake
+  { const y = .79, z = .5; arms.loft('plain', [P(5.0, y + .08, z - .04), P(5.9, y + .08, z - .04), P(5.9, y + .08, z + .04), P(5.0, y + .08, z + .04)], [P(4.9, 1.06, z - .05), P(6.0, 1.06, z - .05), P(6.0, 1.06, z + .05), P(4.9, 1.06, z + .05)]); spindle(arms, P, 'tank', y, z, [[4.82, .118], [4.86, .125], [6.2, .125], [6.32, .1], [6.34, .001]], 36); spindle(arms, P, 'dark', y, z, [[4.5, .001], [4.51, .04], [4.55, .085], [4.62, .112], [4.7, .122], [4.82, .118]], 36); arms.ball('glass2', P(4.63, y, z), .126, 1, 1.05, 1); for (const x of [5.05, 5.6, 6.0]) spindle(arms, P, 'dark', y, z, [[x, .126], [x + .012, .126]], 36); for (let i = 0; i < 4; i++) arms.loft('dark', [P(5.1 + i * .1, y - .03, z + .118), P(5.15 + i * .1, y - .03, z + .118), P(5.15 + i * .1, y + .04, z + .118), P(5.1 + i * .1, y + .04, z + .118)], [P(5.1 + i * .1, y - .03, z + .13), P(5.15 + i * .1, y - .03, z + .13), P(5.15 + i * .1, y + .04, z + .124), P(5.1 + i * .1, y + .04, z + .124)]); }
   const cross = (...a) => fins(arms, P, ...a);
   for (const s of [1, -1]) {
     // AIM-120 on the wingtip
@@ -138,14 +168,14 @@ export function buildJet(low = false) {
     for (const zz of [2.95, 1.98]) { const z = s * zz, y = 1.33, r = .137, x = zz > 2.5 ? .35 : 0; arms.loft('plain', [P(7.9 + x, y + r - .01, z - .045), P(9.7 + x * .3, y + r - .01, z - .045), P(9.7 + x * .3, y + r - .01, z + .045), P(7.9 + x, y + r - .01, z + .045)], [P(7.7 + x, 1.8, z - .055), P(9.75 + x * .3, 1.8, z - .055), P(9.75 + x * .3, 1.8, z + .055), P(7.7 + x, 1.8, z + .055)]);
       gbu12(arms, P, 7.5 + x, y, z); }
   }
-  const A = arms.done(jet), D = doors.done(jet), C = can.done(jet), M = crew.done(jet); k.done(jet); 
+  const A = arms.done(jet), D = doors.done(jet), U = lids.done(jet), C = can.done(jet), M = crew.done(jet); k.done(jet); 
   jet.traverse(o => { if (o.userData.m === 'glass3') { o.castShadow = o.receiveShadow = false; o.renderOrder = 5; } if (o.userData.m === 'hud') o.castShadow = false; });
   const q = { gear: 0, can: 0 }, go = (v, t, r) => v + clamp(t - v, -r, r);
   const fire = afterburner(jet, P, S, [{ x: 13.9, y: 1.825, z: 0, r: .355, len: 5.4, inner: [[13.87, .34], [13.68, .392], [13.45, .422], [13.1, .412], [12.62, .412]] }], low);
   function tick(dt, st, tm) {
     fire.tick(dt, st.posq, tm);
     q.gear = go(q.gear, +st.tren, dt / 1.6); q.can = go(q.can, +st.cabina, dt / 2); const up = 1 - smooth(0, 1, q.gear);
-    for (const [g, a, r] of gear) { g.quaternion.setFromAxisAngle(a, r * up); g.scale.setScalar(up > .7 ? lerp(1, .45, (up - .7) / .3) : 1); g.visible = q.gear > .02; } D.visible = q.gear > .04; A.visible = st.armas;
+    for (const [g, a, r] of gear) { g.quaternion.setFromAxisAngle(a, r * up); g.scale.setScalar(up > .7 ? lerp(1, .45, (up - .7) / .3) : 1); g.visible = q.gear > .02; } D.visible = q.gear > .04; U.visible = !D.visible; A.visible = st.armas;
     C.rotation.z = smooth(0, 1, q.can) * .5; const f = st.mode === 'vuelo'; M.visible = st.piloto;
     if (f && st.move) { jet.rotation.set(Math.sin(tm * .31) * .2, 0, Math.sin(tm * .39 + 1) * .035 + .035); jet.position.y = 6 + Math.sin(tm * .47) * 1.1; }
   }
